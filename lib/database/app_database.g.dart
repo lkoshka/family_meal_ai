@@ -1599,6 +1599,38 @@ class $FoodProductsTable extends FoodProducts
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
+  static const VerificationMeta _nameEnMeta = const VerificationMeta('nameEn');
+  @override
+  late final GeneratedColumn<String> nameEn = GeneratedColumn<String>(
+    'name_en',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _normalizedNameMeta = const VerificationMeta(
+    'normalizedName',
+  );
+  @override
+  late final GeneratedColumn<String> normalizedName = GeneratedColumn<String>(
+    'normalized_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _normalizedNameEnMeta = const VerificationMeta(
+    'normalizedNameEn',
+  );
+  @override
+  late final GeneratedColumn<String> normalizedNameEn = GeneratedColumn<String>(
+    'normalized_name_en',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _stateMeta = const VerificationMeta('state');
   @override
   late final GeneratedColumn<String> state = GeneratedColumn<String>(
@@ -1700,6 +1732,9 @@ class $FoodProductsTable extends FoodProducts
   List<GeneratedColumn> get $columns => [
     id,
     name,
+    nameEn,
+    normalizedName,
+    normalizedNameEn,
     state,
     category,
     source,
@@ -1732,6 +1767,30 @@ class $FoodProductsTable extends FoodProducts
       );
     } else if (isInserting) {
       context.missing(_nameMeta);
+    }
+    if (data.containsKey('name_en')) {
+      context.handle(
+        _nameEnMeta,
+        nameEn.isAcceptableOrUnknown(data['name_en']!, _nameEnMeta),
+      );
+    }
+    if (data.containsKey('normalized_name')) {
+      context.handle(
+        _normalizedNameMeta,
+        normalizedName.isAcceptableOrUnknown(
+          data['normalized_name']!,
+          _normalizedNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('normalized_name_en')) {
+      context.handle(
+        _normalizedNameEnMeta,
+        normalizedNameEn.isAcceptableOrUnknown(
+          data['normalized_name_en']!,
+          _normalizedNameEnMeta,
+        ),
+      );
     }
     if (data.containsKey('state')) {
       context.handle(
@@ -1826,6 +1885,18 @@ class $FoodProductsTable extends FoodProducts
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      nameEn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name_en'],
+      ),
+      normalizedName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}normalized_name'],
+      )!,
+      normalizedNameEn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}normalized_name_en'],
+      ),
       state: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}state'],
@@ -1874,6 +1945,9 @@ class $FoodProductsTable extends FoodProducts
 class FoodProduct extends DataClass implements Insertable<FoodProduct> {
   final int id;
   final String name;
+  final String? nameEn;
+  final String normalizedName;
+  final String? normalizedNameEn;
   final String state;
   final String category;
   final String source;
@@ -1886,6 +1960,9 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
   const FoodProduct({
     required this.id,
     required this.name,
+    this.nameEn,
+    required this.normalizedName,
+    this.normalizedNameEn,
     required this.state,
     required this.category,
     required this.source,
@@ -1901,6 +1978,13 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['name'] = Variable<String>(name);
+    if (!nullToAbsent || nameEn != null) {
+      map['name_en'] = Variable<String>(nameEn);
+    }
+    map['normalized_name'] = Variable<String>(normalizedName);
+    if (!nullToAbsent || normalizedNameEn != null) {
+      map['normalized_name_en'] = Variable<String>(normalizedNameEn);
+    }
     map['state'] = Variable<String>(state);
     map['category'] = Variable<String>(category);
     map['source'] = Variable<String>(source);
@@ -1921,6 +2005,13 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
     return FoodProductsCompanion(
       id: Value(id),
       name: Value(name),
+      nameEn: nameEn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nameEn),
+      normalizedName: Value(normalizedName),
+      normalizedNameEn: normalizedNameEn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(normalizedNameEn),
       state: Value(state),
       category: Value(category),
       source: Value(source),
@@ -1945,6 +2036,9 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
     return FoodProduct(
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
+      nameEn: serializer.fromJson<String?>(json['nameEn']),
+      normalizedName: serializer.fromJson<String>(json['normalizedName']),
+      normalizedNameEn: serializer.fromJson<String?>(json['normalizedNameEn']),
       state: serializer.fromJson<String>(json['state']),
       category: serializer.fromJson<String>(json['category']),
       source: serializer.fromJson<String>(json['source']),
@@ -1962,6 +2056,9 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
+      'nameEn': serializer.toJson<String?>(nameEn),
+      'normalizedName': serializer.toJson<String>(normalizedName),
+      'normalizedNameEn': serializer.toJson<String?>(normalizedNameEn),
       'state': serializer.toJson<String>(state),
       'category': serializer.toJson<String>(category),
       'source': serializer.toJson<String>(source),
@@ -1977,6 +2074,9 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
   FoodProduct copyWith({
     int? id,
     String? name,
+    Value<String?> nameEn = const Value.absent(),
+    String? normalizedName,
+    Value<String?> normalizedNameEn = const Value.absent(),
     String? state,
     String? category,
     String? source,
@@ -1989,6 +2089,11 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
   }) => FoodProduct(
     id: id ?? this.id,
     name: name ?? this.name,
+    nameEn: nameEn.present ? nameEn.value : this.nameEn,
+    normalizedName: normalizedName ?? this.normalizedName,
+    normalizedNameEn: normalizedNameEn.present
+        ? normalizedNameEn.value
+        : this.normalizedNameEn,
     state: state ?? this.state,
     category: category ?? this.category,
     source: source ?? this.source,
@@ -2003,6 +2108,13 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
     return FoodProduct(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
+      nameEn: data.nameEn.present ? data.nameEn.value : this.nameEn,
+      normalizedName: data.normalizedName.present
+          ? data.normalizedName.value
+          : this.normalizedName,
+      normalizedNameEn: data.normalizedNameEn.present
+          ? data.normalizedNameEn.value
+          : this.normalizedNameEn,
       state: data.state.present ? data.state.value : this.state,
       category: data.category.present ? data.category.value : this.category,
       source: data.source.present ? data.source.value : this.source,
@@ -2030,6 +2142,9 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
     return (StringBuffer('FoodProduct(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('nameEn: $nameEn, ')
+          ..write('normalizedName: $normalizedName, ')
+          ..write('normalizedNameEn: $normalizedNameEn, ')
           ..write('state: $state, ')
           ..write('category: $category, ')
           ..write('source: $source, ')
@@ -2047,6 +2162,9 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
   int get hashCode => Object.hash(
     id,
     name,
+    nameEn,
+    normalizedName,
+    normalizedNameEn,
     state,
     category,
     source,
@@ -2063,6 +2181,9 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
       (other is FoodProduct &&
           other.id == this.id &&
           other.name == this.name &&
+          other.nameEn == this.nameEn &&
+          other.normalizedName == this.normalizedName &&
+          other.normalizedNameEn == this.normalizedNameEn &&
           other.state == this.state &&
           other.category == this.category &&
           other.source == this.source &&
@@ -2077,6 +2198,9 @@ class FoodProduct extends DataClass implements Insertable<FoodProduct> {
 class FoodProductsCompanion extends UpdateCompanion<FoodProduct> {
   final Value<int> id;
   final Value<String> name;
+  final Value<String?> nameEn;
+  final Value<String> normalizedName;
+  final Value<String?> normalizedNameEn;
   final Value<String> state;
   final Value<String> category;
   final Value<String> source;
@@ -2089,6 +2213,9 @@ class FoodProductsCompanion extends UpdateCompanion<FoodProduct> {
   const FoodProductsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
+    this.nameEn = const Value.absent(),
+    this.normalizedName = const Value.absent(),
+    this.normalizedNameEn = const Value.absent(),
     this.state = const Value.absent(),
     this.category = const Value.absent(),
     this.source = const Value.absent(),
@@ -2102,6 +2229,9 @@ class FoodProductsCompanion extends UpdateCompanion<FoodProduct> {
   FoodProductsCompanion.insert({
     this.id = const Value.absent(),
     required String name,
+    this.nameEn = const Value.absent(),
+    this.normalizedName = const Value.absent(),
+    this.normalizedNameEn = const Value.absent(),
     required String state,
     this.category = const Value.absent(),
     this.source = const Value.absent(),
@@ -2120,6 +2250,9 @@ class FoodProductsCompanion extends UpdateCompanion<FoodProduct> {
   static Insertable<FoodProduct> custom({
     Expression<int>? id,
     Expression<String>? name,
+    Expression<String>? nameEn,
+    Expression<String>? normalizedName,
+    Expression<String>? normalizedNameEn,
     Expression<String>? state,
     Expression<String>? category,
     Expression<String>? source,
@@ -2133,6 +2266,9 @@ class FoodProductsCompanion extends UpdateCompanion<FoodProduct> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
+      if (nameEn != null) 'name_en': nameEn,
+      if (normalizedName != null) 'normalized_name': normalizedName,
+      if (normalizedNameEn != null) 'normalized_name_en': normalizedNameEn,
       if (state != null) 'state': state,
       if (category != null) 'category': category,
       if (source != null) 'source': source,
@@ -2148,6 +2284,9 @@ class FoodProductsCompanion extends UpdateCompanion<FoodProduct> {
   FoodProductsCompanion copyWith({
     Value<int>? id,
     Value<String>? name,
+    Value<String?>? nameEn,
+    Value<String>? normalizedName,
+    Value<String?>? normalizedNameEn,
     Value<String>? state,
     Value<String>? category,
     Value<String>? source,
@@ -2161,6 +2300,9 @@ class FoodProductsCompanion extends UpdateCompanion<FoodProduct> {
     return FoodProductsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
+      nameEn: nameEn ?? this.nameEn,
+      normalizedName: normalizedName ?? this.normalizedName,
+      normalizedNameEn: normalizedNameEn ?? this.normalizedNameEn,
       state: state ?? this.state,
       category: category ?? this.category,
       source: source ?? this.source,
@@ -2181,6 +2323,15 @@ class FoodProductsCompanion extends UpdateCompanion<FoodProduct> {
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
+    }
+    if (nameEn.present) {
+      map['name_en'] = Variable<String>(nameEn.value);
+    }
+    if (normalizedName.present) {
+      map['normalized_name'] = Variable<String>(normalizedName.value);
+    }
+    if (normalizedNameEn.present) {
+      map['normalized_name_en'] = Variable<String>(normalizedNameEn.value);
     }
     if (state.present) {
       map['state'] = Variable<String>(state.value);
@@ -2217,6 +2368,9 @@ class FoodProductsCompanion extends UpdateCompanion<FoodProduct> {
     return (StringBuffer('FoodProductsCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('nameEn: $nameEn, ')
+          ..write('normalizedName: $normalizedName, ')
+          ..write('normalizedNameEn: $normalizedNameEn, ')
           ..write('state: $state, ')
           ..write('category: $category, ')
           ..write('source: $source, ')
@@ -2271,8 +2425,36 @@ class $FoodProductAliasesTable extends FoodProductAliases
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
+  static const VerificationMeta _normalizedAliasMeta = const VerificationMeta(
+    'normalizedAlias',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, foodProductId, alias];
+  late final GeneratedColumn<String> normalizedAlias = GeneratedColumn<String>(
+    'normalized_alias',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _localeMeta = const VerificationMeta('locale');
+  @override
+  late final GeneratedColumn<String> locale = GeneratedColumn<String>(
+    'locale',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('ru'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    foodProductId,
+    alias,
+    normalizedAlias,
+    locale,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2307,6 +2489,21 @@ class $FoodProductAliasesTable extends FoodProductAliases
     } else if (isInserting) {
       context.missing(_aliasMeta);
     }
+    if (data.containsKey('normalized_alias')) {
+      context.handle(
+        _normalizedAliasMeta,
+        normalizedAlias.isAcceptableOrUnknown(
+          data['normalized_alias']!,
+          _normalizedAliasMeta,
+        ),
+      );
+    }
+    if (data.containsKey('locale')) {
+      context.handle(
+        _localeMeta,
+        locale.isAcceptableOrUnknown(data['locale']!, _localeMeta),
+      );
+    }
     return context;
   }
 
@@ -2328,6 +2525,14 @@ class $FoodProductAliasesTable extends FoodProductAliases
         DriftSqlType.string,
         data['${effectivePrefix}alias'],
       )!,
+      normalizedAlias: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}normalized_alias'],
+      )!,
+      locale: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}locale'],
+      )!,
     );
   }
 
@@ -2342,10 +2547,14 @@ class FoodProductAliase extends DataClass
   final int id;
   final int foodProductId;
   final String alias;
+  final String normalizedAlias;
+  final String locale;
   const FoodProductAliase({
     required this.id,
     required this.foodProductId,
     required this.alias,
+    required this.normalizedAlias,
+    required this.locale,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2353,6 +2562,8 @@ class FoodProductAliase extends DataClass
     map['id'] = Variable<int>(id);
     map['food_product_id'] = Variable<int>(foodProductId);
     map['alias'] = Variable<String>(alias);
+    map['normalized_alias'] = Variable<String>(normalizedAlias);
+    map['locale'] = Variable<String>(locale);
     return map;
   }
 
@@ -2361,6 +2572,8 @@ class FoodProductAliase extends DataClass
       id: Value(id),
       foodProductId: Value(foodProductId),
       alias: Value(alias),
+      normalizedAlias: Value(normalizedAlias),
+      locale: Value(locale),
     );
   }
 
@@ -2373,6 +2586,8 @@ class FoodProductAliase extends DataClass
       id: serializer.fromJson<int>(json['id']),
       foodProductId: serializer.fromJson<int>(json['foodProductId']),
       alias: serializer.fromJson<String>(json['alias']),
+      normalizedAlias: serializer.fromJson<String>(json['normalizedAlias']),
+      locale: serializer.fromJson<String>(json['locale']),
     );
   }
   @override
@@ -2382,15 +2597,24 @@ class FoodProductAliase extends DataClass
       'id': serializer.toJson<int>(id),
       'foodProductId': serializer.toJson<int>(foodProductId),
       'alias': serializer.toJson<String>(alias),
+      'normalizedAlias': serializer.toJson<String>(normalizedAlias),
+      'locale': serializer.toJson<String>(locale),
     };
   }
 
-  FoodProductAliase copyWith({int? id, int? foodProductId, String? alias}) =>
-      FoodProductAliase(
-        id: id ?? this.id,
-        foodProductId: foodProductId ?? this.foodProductId,
-        alias: alias ?? this.alias,
-      );
+  FoodProductAliase copyWith({
+    int? id,
+    int? foodProductId,
+    String? alias,
+    String? normalizedAlias,
+    String? locale,
+  }) => FoodProductAliase(
+    id: id ?? this.id,
+    foodProductId: foodProductId ?? this.foodProductId,
+    alias: alias ?? this.alias,
+    normalizedAlias: normalizedAlias ?? this.normalizedAlias,
+    locale: locale ?? this.locale,
+  );
   FoodProductAliase copyWithCompanion(FoodProductAliasesCompanion data) {
     return FoodProductAliase(
       id: data.id.present ? data.id.value : this.id,
@@ -2398,6 +2622,10 @@ class FoodProductAliase extends DataClass
           ? data.foodProductId.value
           : this.foodProductId,
       alias: data.alias.present ? data.alias.value : this.alias,
+      normalizedAlias: data.normalizedAlias.present
+          ? data.normalizedAlias.value
+          : this.normalizedAlias,
+      locale: data.locale.present ? data.locale.value : this.locale,
     );
   }
 
@@ -2406,46 +2634,61 @@ class FoodProductAliase extends DataClass
     return (StringBuffer('FoodProductAliase(')
           ..write('id: $id, ')
           ..write('foodProductId: $foodProductId, ')
-          ..write('alias: $alias')
+          ..write('alias: $alias, ')
+          ..write('normalizedAlias: $normalizedAlias, ')
+          ..write('locale: $locale')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, foodProductId, alias);
+  int get hashCode =>
+      Object.hash(id, foodProductId, alias, normalizedAlias, locale);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is FoodProductAliase &&
           other.id == this.id &&
           other.foodProductId == this.foodProductId &&
-          other.alias == this.alias);
+          other.alias == this.alias &&
+          other.normalizedAlias == this.normalizedAlias &&
+          other.locale == this.locale);
 }
 
 class FoodProductAliasesCompanion extends UpdateCompanion<FoodProductAliase> {
   final Value<int> id;
   final Value<int> foodProductId;
   final Value<String> alias;
+  final Value<String> normalizedAlias;
+  final Value<String> locale;
   const FoodProductAliasesCompanion({
     this.id = const Value.absent(),
     this.foodProductId = const Value.absent(),
     this.alias = const Value.absent(),
+    this.normalizedAlias = const Value.absent(),
+    this.locale = const Value.absent(),
   });
   FoodProductAliasesCompanion.insert({
     this.id = const Value.absent(),
     required int foodProductId,
     required String alias,
+    this.normalizedAlias = const Value.absent(),
+    this.locale = const Value.absent(),
   }) : foodProductId = Value(foodProductId),
        alias = Value(alias);
   static Insertable<FoodProductAliase> custom({
     Expression<int>? id,
     Expression<int>? foodProductId,
     Expression<String>? alias,
+    Expression<String>? normalizedAlias,
+    Expression<String>? locale,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (foodProductId != null) 'food_product_id': foodProductId,
       if (alias != null) 'alias': alias,
+      if (normalizedAlias != null) 'normalized_alias': normalizedAlias,
+      if (locale != null) 'locale': locale,
     });
   }
 
@@ -2453,11 +2696,15 @@ class FoodProductAliasesCompanion extends UpdateCompanion<FoodProductAliase> {
     Value<int>? id,
     Value<int>? foodProductId,
     Value<String>? alias,
+    Value<String>? normalizedAlias,
+    Value<String>? locale,
   }) {
     return FoodProductAliasesCompanion(
       id: id ?? this.id,
       foodProductId: foodProductId ?? this.foodProductId,
       alias: alias ?? this.alias,
+      normalizedAlias: normalizedAlias ?? this.normalizedAlias,
+      locale: locale ?? this.locale,
     );
   }
 
@@ -2473,6 +2720,12 @@ class FoodProductAliasesCompanion extends UpdateCompanion<FoodProductAliase> {
     if (alias.present) {
       map['alias'] = Variable<String>(alias.value);
     }
+    if (normalizedAlias.present) {
+      map['normalized_alias'] = Variable<String>(normalizedAlias.value);
+    }
+    if (locale.present) {
+      map['locale'] = Variable<String>(locale.value);
+    }
     return map;
   }
 
@@ -2481,7 +2734,9 @@ class FoodProductAliasesCompanion extends UpdateCompanion<FoodProductAliase> {
     return (StringBuffer('FoodProductAliasesCompanion(')
           ..write('id: $id, ')
           ..write('foodProductId: $foodProductId, ')
-          ..write('alias: $alias')
+          ..write('alias: $alias, ')
+          ..write('normalizedAlias: $normalizedAlias, ')
+          ..write('locale: $locale')
           ..write(')'))
         .toString();
   }
@@ -2515,6 +2770,18 @@ class $UnknownFoodProductsTable extends UnknownFoodProducts
     type: DriftSqlType.string,
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _normalizedNameMeta = const VerificationMeta(
+    'normalizedName',
+  );
+  @override
+  late final GeneratedColumn<String> normalizedName = GeneratedColumn<String>(
+    'normalized_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
   );
   static const VerificationMeta _statusMeta = const VerificationMeta('status');
   @override
@@ -2551,6 +2818,7 @@ class $UnknownFoodProductsTable extends UnknownFoodProducts
   List<GeneratedColumn> get $columns => [
     id,
     name,
+    normalizedName,
     status,
     resolvedFoodProductId,
     firstSeenAt,
@@ -2577,6 +2845,15 @@ class $UnknownFoodProductsTable extends UnknownFoodProducts
       );
     } else if (isInserting) {
       context.missing(_nameMeta);
+    }
+    if (data.containsKey('normalized_name')) {
+      context.handle(
+        _normalizedNameMeta,
+        normalizedName.isAcceptableOrUnknown(
+          data['normalized_name']!,
+          _normalizedNameMeta,
+        ),
+      );
     }
     if (data.containsKey('status')) {
       context.handle(
@@ -2621,6 +2898,10 @@ class $UnknownFoodProductsTable extends UnknownFoodProducts
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      normalizedName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}normalized_name'],
+      )!,
       status: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}status'],
@@ -2646,12 +2927,14 @@ class UnknownFoodProduct extends DataClass
     implements Insertable<UnknownFoodProduct> {
   final int id;
   final String name;
+  final String normalizedName;
   final String status;
   final int? resolvedFoodProductId;
   final DateTime firstSeenAt;
   const UnknownFoodProduct({
     required this.id,
     required this.name,
+    required this.normalizedName,
     required this.status,
     this.resolvedFoodProductId,
     required this.firstSeenAt,
@@ -2661,6 +2944,7 @@ class UnknownFoodProduct extends DataClass
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['name'] = Variable<String>(name);
+    map['normalized_name'] = Variable<String>(normalizedName);
     map['status'] = Variable<String>(status);
     if (!nullToAbsent || resolvedFoodProductId != null) {
       map['resolved_food_product_id'] = Variable<int>(resolvedFoodProductId);
@@ -2673,6 +2957,7 @@ class UnknownFoodProduct extends DataClass
     return UnknownFoodProductsCompanion(
       id: Value(id),
       name: Value(name),
+      normalizedName: Value(normalizedName),
       status: Value(status),
       resolvedFoodProductId: resolvedFoodProductId == null && nullToAbsent
           ? const Value.absent()
@@ -2689,6 +2974,7 @@ class UnknownFoodProduct extends DataClass
     return UnknownFoodProduct(
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
+      normalizedName: serializer.fromJson<String>(json['normalizedName']),
       status: serializer.fromJson<String>(json['status']),
       resolvedFoodProductId: serializer.fromJson<int?>(
         json['resolvedFoodProductId'],
@@ -2702,6 +2988,7 @@ class UnknownFoodProduct extends DataClass
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
+      'normalizedName': serializer.toJson<String>(normalizedName),
       'status': serializer.toJson<String>(status),
       'resolvedFoodProductId': serializer.toJson<int?>(resolvedFoodProductId),
       'firstSeenAt': serializer.toJson<DateTime>(firstSeenAt),
@@ -2711,12 +2998,14 @@ class UnknownFoodProduct extends DataClass
   UnknownFoodProduct copyWith({
     int? id,
     String? name,
+    String? normalizedName,
     String? status,
     Value<int?> resolvedFoodProductId = const Value.absent(),
     DateTime? firstSeenAt,
   }) => UnknownFoodProduct(
     id: id ?? this.id,
     name: name ?? this.name,
+    normalizedName: normalizedName ?? this.normalizedName,
     status: status ?? this.status,
     resolvedFoodProductId: resolvedFoodProductId.present
         ? resolvedFoodProductId.value
@@ -2727,6 +3016,9 @@ class UnknownFoodProduct extends DataClass
     return UnknownFoodProduct(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
+      normalizedName: data.normalizedName.present
+          ? data.normalizedName.value
+          : this.normalizedName,
       status: data.status.present ? data.status.value : this.status,
       resolvedFoodProductId: data.resolvedFoodProductId.present
           ? data.resolvedFoodProductId.value
@@ -2742,6 +3034,7 @@ class UnknownFoodProduct extends DataClass
     return (StringBuffer('UnknownFoodProduct(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('normalizedName: $normalizedName, ')
           ..write('status: $status, ')
           ..write('resolvedFoodProductId: $resolvedFoodProductId, ')
           ..write('firstSeenAt: $firstSeenAt')
@@ -2750,14 +3043,21 @@ class UnknownFoodProduct extends DataClass
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, status, resolvedFoodProductId, firstSeenAt);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    normalizedName,
+    status,
+    resolvedFoodProductId,
+    firstSeenAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is UnknownFoodProduct &&
           other.id == this.id &&
           other.name == this.name &&
+          other.normalizedName == this.normalizedName &&
           other.status == this.status &&
           other.resolvedFoodProductId == this.resolvedFoodProductId &&
           other.firstSeenAt == this.firstSeenAt);
@@ -2766,12 +3066,14 @@ class UnknownFoodProduct extends DataClass
 class UnknownFoodProductsCompanion extends UpdateCompanion<UnknownFoodProduct> {
   final Value<int> id;
   final Value<String> name;
+  final Value<String> normalizedName;
   final Value<String> status;
   final Value<int?> resolvedFoodProductId;
   final Value<DateTime> firstSeenAt;
   const UnknownFoodProductsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
+    this.normalizedName = const Value.absent(),
     this.status = const Value.absent(),
     this.resolvedFoodProductId = const Value.absent(),
     this.firstSeenAt = const Value.absent(),
@@ -2779,6 +3081,7 @@ class UnknownFoodProductsCompanion extends UpdateCompanion<UnknownFoodProduct> {
   UnknownFoodProductsCompanion.insert({
     this.id = const Value.absent(),
     required String name,
+    this.normalizedName = const Value.absent(),
     this.status = const Value.absent(),
     this.resolvedFoodProductId = const Value.absent(),
     required DateTime firstSeenAt,
@@ -2787,6 +3090,7 @@ class UnknownFoodProductsCompanion extends UpdateCompanion<UnknownFoodProduct> {
   static Insertable<UnknownFoodProduct> custom({
     Expression<int>? id,
     Expression<String>? name,
+    Expression<String>? normalizedName,
     Expression<String>? status,
     Expression<int>? resolvedFoodProductId,
     Expression<DateTime>? firstSeenAt,
@@ -2794,6 +3098,7 @@ class UnknownFoodProductsCompanion extends UpdateCompanion<UnknownFoodProduct> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
+      if (normalizedName != null) 'normalized_name': normalizedName,
       if (status != null) 'status': status,
       if (resolvedFoodProductId != null)
         'resolved_food_product_id': resolvedFoodProductId,
@@ -2804,6 +3109,7 @@ class UnknownFoodProductsCompanion extends UpdateCompanion<UnknownFoodProduct> {
   UnknownFoodProductsCompanion copyWith({
     Value<int>? id,
     Value<String>? name,
+    Value<String>? normalizedName,
     Value<String>? status,
     Value<int?>? resolvedFoodProductId,
     Value<DateTime>? firstSeenAt,
@@ -2811,6 +3117,7 @@ class UnknownFoodProductsCompanion extends UpdateCompanion<UnknownFoodProduct> {
     return UnknownFoodProductsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
+      normalizedName: normalizedName ?? this.normalizedName,
       status: status ?? this.status,
       resolvedFoodProductId:
           resolvedFoodProductId ?? this.resolvedFoodProductId,
@@ -2826,6 +3133,9 @@ class UnknownFoodProductsCompanion extends UpdateCompanion<UnknownFoodProduct> {
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
+    }
+    if (normalizedName.present) {
+      map['normalized_name'] = Variable<String>(normalizedName.value);
     }
     if (status.present) {
       map['status'] = Variable<String>(status.value);
@@ -2846,9 +3156,371 @@ class UnknownFoodProductsCompanion extends UpdateCompanion<UnknownFoodProduct> {
     return (StringBuffer('UnknownFoodProductsCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('normalizedName: $normalizedName, ')
           ..write('status: $status, ')
           ..write('resolvedFoodProductId: $resolvedFoodProductId, ')
           ..write('firstSeenAt: $firstSeenAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CatalogMetadataTable extends CatalogMetadata
+    with TableInfo<$CatalogMetadataTable, CatalogMetadataData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CatalogMetadataTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _catalogVersionMeta = const VerificationMeta(
+    'catalogVersion',
+  );
+  @override
+  late final GeneratedColumn<String> catalogVersion = GeneratedColumn<String>(
+    'catalog_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _importedAtMeta = const VerificationMeta(
+    'importedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> importedAt = GeneratedColumn<DateTime>(
+    'imported_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceHashMeta = const VerificationMeta(
+    'sourceHash',
+  );
+  @override
+  late final GeneratedColumn<String> sourceHash = GeneratedColumn<String>(
+    'source_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    catalogVersion,
+    importedAt,
+    source,
+    sourceHash,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'catalog_metadata';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CatalogMetadataData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('catalog_version')) {
+      context.handle(
+        _catalogVersionMeta,
+        catalogVersion.isAcceptableOrUnknown(
+          data['catalog_version']!,
+          _catalogVersionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_catalogVersionMeta);
+    }
+    if (data.containsKey('imported_at')) {
+      context.handle(
+        _importedAtMeta,
+        importedAt.isAcceptableOrUnknown(data['imported_at']!, _importedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_importedAtMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('source_hash')) {
+      context.handle(
+        _sourceHashMeta,
+        sourceHash.isAcceptableOrUnknown(data['source_hash']!, _sourceHashMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceHashMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CatalogMetadataData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CatalogMetadataData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      catalogVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}catalog_version'],
+      )!,
+      importedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}imported_at'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      sourceHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_hash'],
+      )!,
+    );
+  }
+
+  @override
+  $CatalogMetadataTable createAlias(String alias) {
+    return $CatalogMetadataTable(attachedDatabase, alias);
+  }
+}
+
+class CatalogMetadataData extends DataClass
+    implements Insertable<CatalogMetadataData> {
+  final int id;
+  final String catalogVersion;
+  final DateTime importedAt;
+  final String source;
+  final String sourceHash;
+  const CatalogMetadataData({
+    required this.id,
+    required this.catalogVersion,
+    required this.importedAt,
+    required this.source,
+    required this.sourceHash,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['catalog_version'] = Variable<String>(catalogVersion);
+    map['imported_at'] = Variable<DateTime>(importedAt);
+    map['source'] = Variable<String>(source);
+    map['source_hash'] = Variable<String>(sourceHash);
+    return map;
+  }
+
+  CatalogMetadataCompanion toCompanion(bool nullToAbsent) {
+    return CatalogMetadataCompanion(
+      id: Value(id),
+      catalogVersion: Value(catalogVersion),
+      importedAt: Value(importedAt),
+      source: Value(source),
+      sourceHash: Value(sourceHash),
+    );
+  }
+
+  factory CatalogMetadataData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CatalogMetadataData(
+      id: serializer.fromJson<int>(json['id']),
+      catalogVersion: serializer.fromJson<String>(json['catalogVersion']),
+      importedAt: serializer.fromJson<DateTime>(json['importedAt']),
+      source: serializer.fromJson<String>(json['source']),
+      sourceHash: serializer.fromJson<String>(json['sourceHash']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'catalogVersion': serializer.toJson<String>(catalogVersion),
+      'importedAt': serializer.toJson<DateTime>(importedAt),
+      'source': serializer.toJson<String>(source),
+      'sourceHash': serializer.toJson<String>(sourceHash),
+    };
+  }
+
+  CatalogMetadataData copyWith({
+    int? id,
+    String? catalogVersion,
+    DateTime? importedAt,
+    String? source,
+    String? sourceHash,
+  }) => CatalogMetadataData(
+    id: id ?? this.id,
+    catalogVersion: catalogVersion ?? this.catalogVersion,
+    importedAt: importedAt ?? this.importedAt,
+    source: source ?? this.source,
+    sourceHash: sourceHash ?? this.sourceHash,
+  );
+  CatalogMetadataData copyWithCompanion(CatalogMetadataCompanion data) {
+    return CatalogMetadataData(
+      id: data.id.present ? data.id.value : this.id,
+      catalogVersion: data.catalogVersion.present
+          ? data.catalogVersion.value
+          : this.catalogVersion,
+      importedAt: data.importedAt.present
+          ? data.importedAt.value
+          : this.importedAt,
+      source: data.source.present ? data.source.value : this.source,
+      sourceHash: data.sourceHash.present
+          ? data.sourceHash.value
+          : this.sourceHash,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CatalogMetadataData(')
+          ..write('id: $id, ')
+          ..write('catalogVersion: $catalogVersion, ')
+          ..write('importedAt: $importedAt, ')
+          ..write('source: $source, ')
+          ..write('sourceHash: $sourceHash')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, catalogVersion, importedAt, source, sourceHash);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CatalogMetadataData &&
+          other.id == this.id &&
+          other.catalogVersion == this.catalogVersion &&
+          other.importedAt == this.importedAt &&
+          other.source == this.source &&
+          other.sourceHash == this.sourceHash);
+}
+
+class CatalogMetadataCompanion extends UpdateCompanion<CatalogMetadataData> {
+  final Value<int> id;
+  final Value<String> catalogVersion;
+  final Value<DateTime> importedAt;
+  final Value<String> source;
+  final Value<String> sourceHash;
+  const CatalogMetadataCompanion({
+    this.id = const Value.absent(),
+    this.catalogVersion = const Value.absent(),
+    this.importedAt = const Value.absent(),
+    this.source = const Value.absent(),
+    this.sourceHash = const Value.absent(),
+  });
+  CatalogMetadataCompanion.insert({
+    this.id = const Value.absent(),
+    required String catalogVersion,
+    required DateTime importedAt,
+    required String source,
+    required String sourceHash,
+  }) : catalogVersion = Value(catalogVersion),
+       importedAt = Value(importedAt),
+       source = Value(source),
+       sourceHash = Value(sourceHash);
+  static Insertable<CatalogMetadataData> custom({
+    Expression<int>? id,
+    Expression<String>? catalogVersion,
+    Expression<DateTime>? importedAt,
+    Expression<String>? source,
+    Expression<String>? sourceHash,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (catalogVersion != null) 'catalog_version': catalogVersion,
+      if (importedAt != null) 'imported_at': importedAt,
+      if (source != null) 'source': source,
+      if (sourceHash != null) 'source_hash': sourceHash,
+    });
+  }
+
+  CatalogMetadataCompanion copyWith({
+    Value<int>? id,
+    Value<String>? catalogVersion,
+    Value<DateTime>? importedAt,
+    Value<String>? source,
+    Value<String>? sourceHash,
+  }) {
+    return CatalogMetadataCompanion(
+      id: id ?? this.id,
+      catalogVersion: catalogVersion ?? this.catalogVersion,
+      importedAt: importedAt ?? this.importedAt,
+      source: source ?? this.source,
+      sourceHash: sourceHash ?? this.sourceHash,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (catalogVersion.present) {
+      map['catalog_version'] = Variable<String>(catalogVersion.value);
+    }
+    if (importedAt.present) {
+      map['imported_at'] = Variable<DateTime>(importedAt.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (sourceHash.present) {
+      map['source_hash'] = Variable<String>(sourceHash.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CatalogMetadataCompanion(')
+          ..write('id: $id, ')
+          ..write('catalogVersion: $catalogVersion, ')
+          ..write('importedAt: $importedAt, ')
+          ..write('source: $source, ')
+          ..write('sourceHash: $sourceHash')
           ..write(')'))
         .toString();
   }
@@ -4265,9 +4937,44 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $FoodProductAliasesTable(this);
   late final $UnknownFoodProductsTable unknownFoodProducts =
       $UnknownFoodProductsTable(this);
+  late final $CatalogMetadataTable catalogMetadata = $CatalogMetadataTable(
+    this,
+  );
   late final $RecipesTable recipes = $RecipesTable(this);
   late final $RecipeIngredientsTable recipeIngredients =
       $RecipeIngredientsTable(this);
+  late final Index foodProductsNormalizedNameIdx = Index(
+    'food_products_normalized_name_idx',
+    'CREATE INDEX food_products_normalized_name_idx ON food_products (normalized_name)',
+  );
+  late final Index foodProductsNormalizedNameEnIdx = Index(
+    'food_products_normalized_name_en_idx',
+    'CREATE INDEX food_products_normalized_name_en_idx ON food_products (normalized_name_en)',
+  );
+  late final Index foodProductsSourceSourceIdIdx = Index(
+    'food_products_source_source_id_idx',
+    'CREATE INDEX food_products_source_source_id_idx ON food_products (source, source_id)',
+  );
+  late final Index foodProductAliasesNormalizedAliasIdx = Index(
+    'food_product_aliases_normalized_alias_idx',
+    'CREATE INDEX food_product_aliases_normalized_alias_idx ON food_product_aliases (normalized_alias)',
+  );
+  late final Index foodProductAliasesFoodProductIdIdx = Index(
+    'food_product_aliases_food_product_id_idx',
+    'CREATE INDEX food_product_aliases_food_product_id_idx ON food_product_aliases (food_product_id)',
+  );
+  late final Index unknownFoodProductsNormalizedNameIdx = Index(
+    'unknown_food_products_normalized_name_idx',
+    'CREATE INDEX unknown_food_products_normalized_name_idx ON unknown_food_products (normalized_name)',
+  );
+  late final Index unknownFoodProductsStatusIdx = Index(
+    'unknown_food_products_status_idx',
+    'CREATE INDEX unknown_food_products_status_idx ON unknown_food_products (status)',
+  );
+  late final Index unknownFoodProductsResolvedFoodProductIdIdx = Index(
+    'unknown_food_products_resolved_food_product_id_idx',
+    'CREATE INDEX unknown_food_products_resolved_food_product_id_idx ON unknown_food_products (resolved_food_product_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4279,8 +4986,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     foodProducts,
     foodProductAliases,
     unknownFoodProducts,
+    catalogMetadata,
     recipes,
     recipeIngredients,
+    foodProductsNormalizedNameIdx,
+    foodProductsNormalizedNameEnIdx,
+    foodProductsSourceSourceIdIdx,
+    foodProductAliasesNormalizedAliasIdx,
+    foodProductAliasesFoodProductIdIdx,
+    unknownFoodProductsNormalizedNameIdx,
+    unknownFoodProductsStatusIdx,
+    unknownFoodProductsResolvedFoodProductIdIdx,
   ];
 }
 
@@ -5061,6 +5777,9 @@ typedef $$FoodProductsTableCreateCompanionBuilder =
     FoodProductsCompanion Function({
       Value<int> id,
       required String name,
+      Value<String?> nameEn,
+      Value<String> normalizedName,
+      Value<String?> normalizedNameEn,
       required String state,
       Value<String> category,
       Value<String> source,
@@ -5075,6 +5794,9 @@ typedef $$FoodProductsTableUpdateCompanionBuilder =
     FoodProductsCompanion Function({
       Value<int> id,
       Value<String> name,
+      Value<String?> nameEn,
+      Value<String> normalizedName,
+      Value<String?> normalizedNameEn,
       Value<String> state,
       Value<String> category,
       Value<String> source,
@@ -5102,6 +5824,21 @@ class $$FoodProductsTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nameEn => $composableBuilder(
+    column: $table.nameEn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get normalizedName => $composableBuilder(
+    column: $table.normalizedName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get normalizedNameEn => $composableBuilder(
+    column: $table.normalizedNameEn,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5170,6 +5907,21 @@ class $$FoodProductsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get nameEn => $composableBuilder(
+    column: $table.nameEn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get normalizedName => $composableBuilder(
+    column: $table.normalizedName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get normalizedNameEn => $composableBuilder(
+    column: $table.normalizedNameEn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get state => $composableBuilder(
     column: $table.state,
     builder: (column) => ColumnOrderings(column),
@@ -5230,6 +5982,19 @@ class $$FoodProductsTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get nameEn =>
+      $composableBuilder(column: $table.nameEn, builder: (column) => column);
+
+  GeneratedColumn<String> get normalizedName => $composableBuilder(
+    column: $table.normalizedName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get normalizedNameEn => $composableBuilder(
+    column: $table.normalizedNameEn,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get state =>
       $composableBuilder(column: $table.state, builder: (column) => column);
@@ -5302,6 +6067,9 @@ class $$FoodProductsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<String?> nameEn = const Value.absent(),
+                Value<String> normalizedName = const Value.absent(),
+                Value<String?> normalizedNameEn = const Value.absent(),
                 Value<String> state = const Value.absent(),
                 Value<String> category = const Value.absent(),
                 Value<String> source = const Value.absent(),
@@ -5314,6 +6082,9 @@ class $$FoodProductsTableTableManager
               }) => FoodProductsCompanion(
                 id: id,
                 name: name,
+                nameEn: nameEn,
+                normalizedName: normalizedName,
+                normalizedNameEn: normalizedNameEn,
                 state: state,
                 category: category,
                 source: source,
@@ -5328,6 +6099,9 @@ class $$FoodProductsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 required String name,
+                Value<String?> nameEn = const Value.absent(),
+                Value<String> normalizedName = const Value.absent(),
+                Value<String?> normalizedNameEn = const Value.absent(),
                 required String state,
                 Value<String> category = const Value.absent(),
                 Value<String> source = const Value.absent(),
@@ -5340,6 +6114,9 @@ class $$FoodProductsTableTableManager
               }) => FoodProductsCompanion.insert(
                 id: id,
                 name: name,
+                nameEn: nameEn,
+                normalizedName: normalizedName,
+                normalizedNameEn: normalizedNameEn,
                 state: state,
                 category: category,
                 source: source,
@@ -5380,12 +6157,16 @@ typedef $$FoodProductAliasesTableCreateCompanionBuilder =
       Value<int> id,
       required int foodProductId,
       required String alias,
+      Value<String> normalizedAlias,
+      Value<String> locale,
     });
 typedef $$FoodProductAliasesTableUpdateCompanionBuilder =
     FoodProductAliasesCompanion Function({
       Value<int> id,
       Value<int> foodProductId,
       Value<String> alias,
+      Value<String> normalizedAlias,
+      Value<String> locale,
     });
 
 class $$FoodProductAliasesTableFilterComposer
@@ -5409,6 +6190,16 @@ class $$FoodProductAliasesTableFilterComposer
 
   ColumnFilters<String> get alias => $composableBuilder(
     column: $table.alias,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get normalizedAlias => $composableBuilder(
+    column: $table.normalizedAlias,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get locale => $composableBuilder(
+    column: $table.locale,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5436,6 +6227,16 @@ class $$FoodProductAliasesTableOrderingComposer
     column: $table.alias,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get normalizedAlias => $composableBuilder(
+    column: $table.normalizedAlias,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get locale => $composableBuilder(
+    column: $table.locale,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$FoodProductAliasesTableAnnotationComposer
@@ -5457,6 +6258,14 @@ class $$FoodProductAliasesTableAnnotationComposer
 
   GeneratedColumn<String> get alias =>
       $composableBuilder(column: $table.alias, builder: (column) => column);
+
+  GeneratedColumn<String> get normalizedAlias => $composableBuilder(
+    column: $table.normalizedAlias,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get locale =>
+      $composableBuilder(column: $table.locale, builder: (column) => column);
 }
 
 class $$FoodProductAliasesTableTableManager
@@ -5502,20 +6311,28 @@ class $$FoodProductAliasesTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<int> foodProductId = const Value.absent(),
                 Value<String> alias = const Value.absent(),
+                Value<String> normalizedAlias = const Value.absent(),
+                Value<String> locale = const Value.absent(),
               }) => FoodProductAliasesCompanion(
                 id: id,
                 foodProductId: foodProductId,
                 alias: alias,
+                normalizedAlias: normalizedAlias,
+                locale: locale,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
                 required int foodProductId,
                 required String alias,
+                Value<String> normalizedAlias = const Value.absent(),
+                Value<String> locale = const Value.absent(),
               }) => FoodProductAliasesCompanion.insert(
                 id: id,
                 foodProductId: foodProductId,
                 alias: alias,
+                normalizedAlias: normalizedAlias,
+                locale: locale,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -5550,6 +6367,7 @@ typedef $$UnknownFoodProductsTableCreateCompanionBuilder =
     UnknownFoodProductsCompanion Function({
       Value<int> id,
       required String name,
+      Value<String> normalizedName,
       Value<String> status,
       Value<int?> resolvedFoodProductId,
       required DateTime firstSeenAt,
@@ -5558,6 +6376,7 @@ typedef $$UnknownFoodProductsTableUpdateCompanionBuilder =
     UnknownFoodProductsCompanion Function({
       Value<int> id,
       Value<String> name,
+      Value<String> normalizedName,
       Value<String> status,
       Value<int?> resolvedFoodProductId,
       Value<DateTime> firstSeenAt,
@@ -5579,6 +6398,11 @@ class $$UnknownFoodProductsTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get normalizedName => $composableBuilder(
+    column: $table.normalizedName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5617,6 +6441,11 @@ class $$UnknownFoodProductsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get normalizedName => $composableBuilder(
+    column: $table.normalizedName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
@@ -5647,6 +6476,11 @@ class $$UnknownFoodProductsTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get normalizedName => $composableBuilder(
+    column: $table.normalizedName,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
@@ -5707,12 +6541,14 @@ class $$UnknownFoodProductsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<String> normalizedName = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<int?> resolvedFoodProductId = const Value.absent(),
                 Value<DateTime> firstSeenAt = const Value.absent(),
               }) => UnknownFoodProductsCompanion(
                 id: id,
                 name: name,
+                normalizedName: normalizedName,
                 status: status,
                 resolvedFoodProductId: resolvedFoodProductId,
                 firstSeenAt: firstSeenAt,
@@ -5721,12 +6557,14 @@ class $$UnknownFoodProductsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 required String name,
+                Value<String> normalizedName = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<int?> resolvedFoodProductId = const Value.absent(),
                 required DateTime firstSeenAt,
               }) => UnknownFoodProductsCompanion.insert(
                 id: id,
                 name: name,
+                normalizedName: normalizedName,
                 status: status,
                 resolvedFoodProductId: resolvedFoodProductId,
                 firstSeenAt: firstSeenAt,
@@ -5758,6 +6596,216 @@ typedef $$UnknownFoodProductsTableProcessedTableManager =
         >,
       ),
       UnknownFoodProduct,
+      PrefetchHooks Function()
+    >;
+typedef $$CatalogMetadataTableCreateCompanionBuilder =
+    CatalogMetadataCompanion Function({
+      Value<int> id,
+      required String catalogVersion,
+      required DateTime importedAt,
+      required String source,
+      required String sourceHash,
+    });
+typedef $$CatalogMetadataTableUpdateCompanionBuilder =
+    CatalogMetadataCompanion Function({
+      Value<int> id,
+      Value<String> catalogVersion,
+      Value<DateTime> importedAt,
+      Value<String> source,
+      Value<String> sourceHash,
+    });
+
+class $$CatalogMetadataTableFilterComposer
+    extends Composer<_$AppDatabase, $CatalogMetadataTable> {
+  $$CatalogMetadataTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get catalogVersion => $composableBuilder(
+    column: $table.catalogVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceHash => $composableBuilder(
+    column: $table.sourceHash,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CatalogMetadataTableOrderingComposer
+    extends Composer<_$AppDatabase, $CatalogMetadataTable> {
+  $$CatalogMetadataTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get catalogVersion => $composableBuilder(
+    column: $table.catalogVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceHash => $composableBuilder(
+    column: $table.sourceHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CatalogMetadataTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CatalogMetadataTable> {
+  $$CatalogMetadataTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get catalogVersion => $composableBuilder(
+    column: $table.catalogVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceHash => $composableBuilder(
+    column: $table.sourceHash,
+    builder: (column) => column,
+  );
+}
+
+class $$CatalogMetadataTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CatalogMetadataTable,
+          CatalogMetadataData,
+          $$CatalogMetadataTableFilterComposer,
+          $$CatalogMetadataTableOrderingComposer,
+          $$CatalogMetadataTableAnnotationComposer,
+          $$CatalogMetadataTableCreateCompanionBuilder,
+          $$CatalogMetadataTableUpdateCompanionBuilder,
+          (
+            CatalogMetadataData,
+            BaseReferences<
+              _$AppDatabase,
+              $CatalogMetadataTable,
+              CatalogMetadataData
+            >,
+          ),
+          CatalogMetadataData,
+          PrefetchHooks Function()
+        > {
+  $$CatalogMetadataTableTableManager(
+    _$AppDatabase db,
+    $CatalogMetadataTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CatalogMetadataTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CatalogMetadataTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CatalogMetadataTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> catalogVersion = const Value.absent(),
+                Value<DateTime> importedAt = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String> sourceHash = const Value.absent(),
+              }) => CatalogMetadataCompanion(
+                id: id,
+                catalogVersion: catalogVersion,
+                importedAt: importedAt,
+                source: source,
+                sourceHash: sourceHash,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String catalogVersion,
+                required DateTime importedAt,
+                required String source,
+                required String sourceHash,
+              }) => CatalogMetadataCompanion.insert(
+                id: id,
+                catalogVersion: catalogVersion,
+                importedAt: importedAt,
+                source: source,
+                sourceHash: sourceHash,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CatalogMetadataTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CatalogMetadataTable,
+      CatalogMetadataData,
+      $$CatalogMetadataTableFilterComposer,
+      $$CatalogMetadataTableOrderingComposer,
+      $$CatalogMetadataTableAnnotationComposer,
+      $$CatalogMetadataTableCreateCompanionBuilder,
+      $$CatalogMetadataTableUpdateCompanionBuilder,
+      (
+        CatalogMetadataData,
+        BaseReferences<
+          _$AppDatabase,
+          $CatalogMetadataTable,
+          CatalogMetadataData
+        >,
+      ),
+      CatalogMetadataData,
       PrefetchHooks Function()
     >;
 typedef $$RecipesTableCreateCompanionBuilder = RecipesCompanion Function({
@@ -6440,6 +7488,8 @@ class $AppDatabaseManager {
       $$FoodProductAliasesTableTableManager(_db, _db.foodProductAliases);
   $$UnknownFoodProductsTableTableManager get unknownFoodProducts =>
       $$UnknownFoodProductsTableTableManager(_db, _db.unknownFoodProducts);
+  $$CatalogMetadataTableTableManager get catalogMetadata =>
+      $$CatalogMetadataTableTableManager(_db, _db.catalogMetadata);
   $$RecipesTableTableManager get recipes =>
       $$RecipesTableTableManager(_db, _db.recipes);
   $$RecipeIngredientsTableTableManager get recipeIngredients =>
