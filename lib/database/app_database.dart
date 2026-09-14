@@ -224,6 +224,8 @@ class AppDatabase extends _$AppDatabase {
 
   AppDatabase._internal() : super(_openConnection());
 
+  AppDatabase.forTesting(super.executor);
+
   @override
   Future<void> close() async {
     if (identical(_instance, this)) {
@@ -346,6 +348,40 @@ class AppDatabase extends _$AppDatabase {
 
   Future<List<FoodProduct>> getAllFoodProducts() {
     return select(foodProducts).get();
+  }
+
+  Future<CatalogMetadataData?> getLatestCatalogMetadata() {
+    return (select(catalogMetadata)
+          ..orderBy([(table) => OrderingTerm.desc(table.id)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<bool> isCatalogMetadataMatching({
+    required String catalogVersion,
+    required String source,
+    required String sourceHash,
+  }) async {
+    final metadata = await getLatestCatalogMetadata();
+
+    return metadata?.catalogVersion == catalogVersion &&
+        metadata?.source == source &&
+        metadata?.sourceHash == sourceHash;
+  }
+
+  Future<int> saveCatalogMetadata({
+    required String catalogVersion,
+    required String source,
+    required String sourceHash,
+  }) {
+    return into(catalogMetadata).insert(
+      CatalogMetadataCompanion.insert(
+        catalogVersion: catalogVersion,
+        importedAt: DateTime.now(),
+        source: source,
+        sourceHash: sourceHash,
+      ),
+    );
   }
 
   static String normalizeSearchText(String value) {
