@@ -362,7 +362,11 @@ class AppDatabase extends _$AppDatabase {
     required String source,
     required String sourceHash,
   }) async {
-    final metadata = await getLatestCatalogMetadata();
+    final metadata = await (select(catalogMetadata)
+          ..where((table) => table.source.equals(source))
+          ..orderBy([(table) => OrderingTerm.desc(table.id)])
+          ..limit(1))
+        .getSingleOrNull();
 
     return metadata?.catalogVersion == catalogVersion &&
         metadata?.source == source &&
@@ -462,6 +466,70 @@ class AppDatabase extends _$AppDatabase {
           )
           ..limit(1))
         .getSingleOrNull();
+  }
+
+  Future<FoodProduct?> getFoodProductByCatalogId({
+    required String source,
+    required String sourceId,
+  }) {
+    return (select(foodProducts)
+          ..where(
+            (table) =>
+                table.source.equals(source) & table.sourceId.equals(sourceId),
+          )
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<FoodProduct?> getFoodProductByExactName(String name) {
+    final normalized = normalizeSearchText(name);
+    return (select(foodProducts)
+          ..where((table) => table.normalizedName.equals(normalized))
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<List<FoodProduct>> searchFoodProducts(
+    String query, {
+    int limit = 20,
+  }) async {
+    final normalized = normalizeSearchText(query);
+    if (normalized.length < 2 || limit < 1) {
+      return const <FoodProduct>[];
+    }
+    // Remove LIKE wildcards from user input. The query remains a bound SQL value.
+    final literal = normalized.replaceAll(RegExp(r'[%_]'), '');
+    if (literal.length < 2) {
+      return const <FoodProduct>[];
+    }
+    final starts = await (select(foodProducts)
+          ..where(
+            (table) =>
+                table.normalizedName.like('$literal%') |
+                table.normalizedNameEn.like('$literal%'),
+          )
+          ..orderBy([(table) => OrderingTerm.asc(table.normalizedName)])
+          ..limit(limit))
+        .get();
+    if (starts.length >= limit) {
+      return starts;
+    }
+    final contains = await (select(foodProducts)
+          ..where(
+            (table) =>
+                table.normalizedName.like('%$literal%') |
+                table.normalizedNameEn.like('%$literal%'),
+          )
+          ..orderBy([(table) => OrderingTerm.asc(table.normalizedName)])
+          ..limit(limit + starts.length))
+        .get();
+    final seen = starts.map((product) => product.id).toSet();
+    return [
+      ...starts,
+      ...contains
+          .where((product) => seen.add(product.id))
+          .take(limit - starts.length),
+    ];
   }
 
   Future<int> addFoodProduct({

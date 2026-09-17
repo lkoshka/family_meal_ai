@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../database/app_database.dart';
+import '../services/food_product_seeder.dart';
+import '../widgets/catalog_product_picker.dart';
 
 class PantryScreen extends StatefulWidget {
   final int familyId;
@@ -13,6 +15,7 @@ class PantryScreen extends StatefulWidget {
 
 class _PantryScreenState extends State<PantryScreen> {
   final AppDatabase _database = AppDatabase();
+  Future<void>? _catalogFuture;
 
   List<PantryProduct> _products = [];
   bool _isLoading = true;
@@ -53,6 +56,7 @@ class _PantryScreenState extends State<PantryScreen> {
   Future<void> _addProduct() async {
     final nameController = TextEditingController();
     final amountController = TextEditingController();
+    final catalogReady = _catalogFuture ??= _loadCatalog();
 
     String unit = 'шт.';
 
@@ -63,77 +67,76 @@ class _PantryScreenState extends State<PantryScreen> {
           builder: (dialogContext, setDialogState) {
             return AlertDialog(
               title: const Text('Добавить продукт'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nameController,
-                      autofocus: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Продукт',
-                        hintText: 'Например: яйца',
-                        border: OutlineInputBorder(),
+              content: SizedBox(
+                width: 420,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CatalogProductPicker(
+                        database: _database,
+                        catalogReady: catalogReady,
+                        controller: nameController,
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: amountController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'Количество',
-                              hintText: '10',
-                              border: OutlineInputBorder(),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: amountController,
+                              keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              decoration: const InputDecoration(
+                                labelText: 'Количество',
+                                hintText: '10',
+                                border: OutlineInputBorder(),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: unit,
-                            decoration: const InputDecoration(
-                              labelText: 'Единица',
-                              border: OutlineInputBorder(),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: unit,
+                              decoration: const InputDecoration(
+                                labelText: 'Единица',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'шт.',
+                                  child: Text('шт.'),
+                                ),
+                                DropdownMenuItem(value: 'г', child: Text('г')),
+                                DropdownMenuItem(value: 'кг', child: Text('кг')),
+                                DropdownMenuItem(value: 'мл', child: Text('мл')),
+                                DropdownMenuItem(value: 'л', child: Text('л')),
+                                DropdownMenuItem(
+                                  value: 'уп.',
+                                  child: Text('уп.'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'банка',
+                                  child: Text('банка'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'пачка',
+                                  child: Text('пачка'),
+                                ),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setDialogState(() {
+                                    unit = value;
+                                  });
+                                }
+                              },
                             ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'шт.',
-                                child: Text('шт.'),
-                              ),
-                              DropdownMenuItem(value: 'г', child: Text('г')),
-                              DropdownMenuItem(value: 'кг', child: Text('кг')),
-                              DropdownMenuItem(value: 'мл', child: Text('мл')),
-                              DropdownMenuItem(value: 'л', child: Text('л')),
-                              DropdownMenuItem(
-                                value: 'уп.',
-                                child: Text('уп.'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'банка',
-                                child: Text('банка'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'пачка',
-                                child: Text('пачка'),
-                              ),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) {
-                                setDialogState(() {
-                                  unit = value;
-                                });
-                              }
-                            },
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
               actions: [
@@ -199,6 +202,20 @@ class _PantryScreenState extends State<PantryScreen> {
     }
 
     await _loadProducts();
+  }
+
+  Future<void> _loadCatalog() async {
+    try {
+      await FoodProductSeeder.seedIfNeeded(
+        _database,
+        manifestAsset: 'assets/data/usda_catalog_manifest.json',
+        productsAsset: 'assets/data/usda_food_products.json',
+      );
+    } catch (_) {
+      // A later attempt can retry a failed import; a partial import is rolled back.
+      _catalogFuture = null;
+      rethrow;
+    }
   }
 
   Future<void> _removeProduct(int id) async {

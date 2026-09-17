@@ -74,11 +74,51 @@ void main() {
     expect(await database.getAllFoodProducts(), isEmpty);
     expect(await database.getLatestCatalogMetadata(), isNull);
   });
+
+  test('imports a second catalog without reloading the local catalog', () async {
+    await FoodProductSeeder.seedIfNeeded(database, bundle: bundle);
+    await database.addFoodProduct(
+      name: 'Свои яблоки',
+      state: 'raw',
+      category: 'custom',
+      source: 'user',
+      caloriesPer100g: 17,
+      proteinPer100g: 1,
+      fatPer100g: 0,
+      carbsPer100g: 3,
+    );
+    bundle.manifest = jsonEncode(_manifest('usda-v1', source: 'usda_offline'));
+    bundle.products = jsonEncode([
+      {..._product(), 'name': 'Свои яблоки', 'source': 'usda_sr_legacy'},
+      {..._product(), 'name': 'Яблоко сырое', 'nameEn': 'Apple raw', 'source': 'usda_sr_legacy', 'sourceId': '3'},
+    ]);
+    await FoodProductSeeder.seedIfNeeded(database, bundle: bundle);
+
+    expect((await database.getAllFoodProducts()).length, 3);
+    expect((await database.getFoodProductByExactName('Свои яблоки'))?.source, 'user');
+    expect((await database.searchFoodProducts('ябло')).length, 2);
+    expect((await database.searchFoodProducts('apple')).single.name, 'Яблоко сырое');
+
+    bundle.manifest = jsonEncode(_manifest('v1'));
+    bundle.throwOnProductsLoad = true;
+    await FoodProductSeeder.seedIfNeeded(database, bundle: bundle);
+    expect((await database.getAllFoodProducts()).length, 3);
+  });
+
+  test('keeps records with distinct source IDs separate', () async {
+    bundle.products = jsonEncode([
+      _product(),
+      {..._product(), 'name': 'Тестовый продукт (USDA 2)', 'sourceId': '2'},
+    ]);
+    await FoodProductSeeder.seedIfNeeded(database, bundle: bundle);
+    expect((await database.getAllFoodProducts()).length, 2);
+    expect((await database.searchFoodProducts('тестовый')).length, 2);
+  });
 }
 
-Map<String, dynamic> _manifest(String version) => {
+Map<String, dynamic> _manifest(String version, {String source = 'test'}) => {
   'catalogVersion': version,
-  'source': 'test',
+  'source': source,
   'sourceHash': 'hash-$version',
 };
 
