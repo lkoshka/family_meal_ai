@@ -4,6 +4,7 @@ import 'database/app_database.dart';
 import 'screens/create_family_screen.dart';
 import 'screens/family_members_screen.dart';
 import 'services/food_product_seeder.dart';
+import 'services/offline_recipe_seeder.dart';
 import 'services/recipe_seeder.dart';
 
 Future<void> main() async {
@@ -13,6 +14,7 @@ Future<void> main() async {
 
   await FoodProductSeeder.seedIfNeeded(database);
   await RecipeSeeder.seedIfNeeded(database);
+  await OfflineRecipeSeeder.seedIfNeeded(database);
   runApp(const FamilyMealAI());
 }
 
