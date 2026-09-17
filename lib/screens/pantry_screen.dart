@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../database/app_database.dart';
 import '../services/food_product_seeder.dart';
+import '../services/pantry_nutrition.dart';
 import '../widgets/catalog_product_picker.dart';
 
 class PantryScreen extends StatefulWidget {
@@ -18,6 +19,7 @@ class _PantryScreenState extends State<PantryScreen> {
   Future<void>? _catalogFuture;
 
   List<PantryProduct> _products = [];
+  Map<int, FoodProduct> _catalogProducts = {};
   bool _isLoading = true;
 
   @override
@@ -29,6 +31,11 @@ class _PantryScreenState extends State<PantryScreen> {
   Future<void> _loadProducts() async {
     try {
       final products = await _database.getAllProducts(widget.familyId);
+      final catalogProducts = <int, FoodProduct>{};
+      for (final product in products) {
+        final match = await _database.getFoodProductByExactName(product.name);
+        if (match != null) catalogProducts[product.id] = match;
+      }
 
       if (!mounted) {
         return;
@@ -36,6 +43,7 @@ class _PantryScreenState extends State<PantryScreen> {
 
       setState(() {
         _products = products;
+        _catalogProducts = catalogProducts;
         _isLoading = false;
       });
     } catch (e) {
@@ -166,6 +174,7 @@ class _PantryScreenState extends State<PantryScreen> {
                         name: name,
                         amount: amount,
                         unit: unit,
+                        weightGrams: pantryWeightGrams(amount, unit),
                       );
 
                       if (!dialogContext.mounted) {
@@ -292,6 +301,7 @@ class _PantryScreenState extends State<PantryScreen> {
             itemCount: _products.length,
             itemBuilder: (context, index) {
               final product = _products[index];
+              final catalogProduct = _catalogProducts[product.id];
 
               return Card(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -303,7 +313,25 @@ class _PantryScreenState extends State<PantryScreen> {
                     product.name,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle: Text('${product.amount} ${product.unit}'),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('${product.amount} ${product.unit}'),
+                      if (catalogProduct != null)
+                        Text(
+                          pantryNutritionLabel(
+                            amount: product.amount,
+                            unit: product.unit,
+                            savedWeightGrams: product.weightGrams,
+                            caloriesPer100g: catalogProduct.caloriesPer100g,
+                            proteinPer100g: catalogProduct.proteinPer100g,
+                            fatPer100g: catalogProduct.fatPer100g,
+                            carbsPer100g: catalogProduct.carbsPer100g,
+                          ),
+                        ),
+                    ],
+                  ),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () {

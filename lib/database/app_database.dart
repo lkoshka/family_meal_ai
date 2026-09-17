@@ -482,9 +482,8 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<FoodProduct?> getFoodProductByExactName(String name) {
-    final normalized = normalizeSearchText(name);
     return (select(foodProducts)
-          ..where((table) => table.normalizedName.equals(normalized))
+          ..where((table) => table.name.equals(name))
           ..limit(1))
         .getSingleOrNull();
   }
@@ -801,6 +800,7 @@ class AppDatabase extends _$AppDatabase {
     required String amount,
     required String unit,
     DateTime? expirationDate,
+    double? weightGrams,
   }) {
     return into(pantryProducts).insert(
       PantryProductsCompanion.insert(
@@ -808,6 +808,7 @@ class AppDatabase extends _$AppDatabase {
         name: name,
         amount: amount,
         unit: unit,
+        weightGrams: Value(weightGrams),
         expirationDate: Value(expirationDate),
       ),
     );
