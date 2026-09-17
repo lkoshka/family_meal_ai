@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../database/app_database.dart';
 import 'recipe_detail_screen.dart';
+import 'weekly_plan_screen.dart';
 import '../services/family_meal_compatibility_service.dart';
 
 class RecipesScreen extends StatefulWidget {
@@ -55,7 +56,21 @@ class _RecipesScreenState extends State<RecipesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Рецепты')),
+      appBar: AppBar(
+        title: const Text('Рецепты'),
+        actions: [
+          IconButton(
+            tooltip: 'План питания на неделю',
+            icon: const Icon(Icons.calendar_month),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => WeeklyPlanScreen(familyId: widget.familyId),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
