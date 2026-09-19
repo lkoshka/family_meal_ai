@@ -329,6 +329,32 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       ? amount.toStringAsFixed(0)
       : amount.toStringAsFixed(1);
 
+  Map<int, Map<String, String>> _copyMemberReplacements(
+    WeeklyMealEntry entry,
+  ) => {
+    for (final person in entry.memberReplacements.entries)
+      person.key: {...person.value},
+  };
+
+  String _memberNutritionLabel(
+    WeeklyMealEntry entry,
+    Recipe recipe,
+    int memberId,
+  ) {
+    final value = WeeklyShoppingCalculator.nutrition(
+      entry: entry,
+      ingredients: _forRecipe(recipe.id),
+      replacements: _ingredientNutrition,
+      memberId: memberId,
+    );
+    if (value == null) {
+      return '';
+    }
+    return ' · ${value.calories.round()} ккал · '
+        'Б ${value.protein.round()} · Ж ${value.fat.round()} · '
+        'У ${value.carbs.round()} г';
+  }
+
   Widget _mealTile(int day, MealTime meal) {
     final entry = _entry(day, meal);
     final recipe = entry == null ? null : _recipes[entry.recipeId];
@@ -364,12 +390,12 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
               'У ${nutrition.carbs.round()} г',
             ),
           ),
-        for (final member in _members)
+        for (final member in _members) ...[
           ListTile(
             title: Text(member.name),
             subtitle: Text(
               '${_quantity(entry.portions[member.id] ?? 0)} порций'
-              '${nutrition == null || entry.totalPortions == 0 ? '' : ' · ${(nutrition.calories * (entry.portions[member.id] ?? 0) / entry.totalPortions).round()} ккал'}',
+              '${_memberNutritionLabel(entry, recipe, member.id)}',
             ),
             trailing: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -388,6 +414,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                         recipeId: recipe.id,
                         portions: portions,
                         replacements: {...entry.replacements},
+                        memberReplacements: _copyMemberReplacements(entry),
                       ),
                     );
                   },
@@ -405,6 +432,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                         recipeId: recipe.id,
                         portions: portions,
                         replacements: {...entry.replacements},
+                        memberReplacements: _copyMemberReplacements(entry),
                       ),
                     );
                   },
@@ -412,10 +440,11 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
               ],
             ),
           ),
-        for (final ingredient
-            in _ingredients[recipe.id] ?? <RecipeIngredient>[])
-          if (IngredientSuggestions.alternatives.containsKey(ingredient.name))
-            _replacementMenu(entry, ingredient),
+          for (final ingredient
+              in _ingredients[recipe.id] ?? <RecipeIngredient>[])
+            if (IngredientSuggestions.alternatives.containsKey(ingredient.name))
+              _replacementMenu(entry, ingredient, member),
+        ],
         if (result.level != MealCompatibilityLevel.compatible)
           const Padding(
             padding: EdgeInsets.all(12),
@@ -445,7 +474,11 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     );
   }
 
-  Widget _replacementMenu(WeeklyMealEntry entry, RecipeIngredient ingredient) {
+  Widget _replacementMenu(
+    WeeklyMealEntry entry,
+    RecipeIngredient ingredient,
+    FamilyMember member,
+  ) {
     if (_planned(ingredient, 1).grams == null) return const SizedBox.shrink();
     final candidates = IngredientSuggestions.alternatives[ingredient.name]!
         .where(
@@ -453,13 +486,18 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
               _ingredientNutrition.containsKey(
                 WeeklyShoppingCalculator.normalize(name),
               ) &&
-              !_conflictsWithFamily(name),
+              !_conflictsWithMember(name, member),
         )
         .toList();
-    if (candidates.isEmpty) return const SizedBox.shrink();
-    final current = entry.replacements[ingredient.name];
+    final current = entry.replacementFor(member.id, ingredient.name);
+    if (candidates.isEmpty && current == null) {
+      return const SizedBox.shrink();
+    }
     return ListTile(
-      title: Text('${ingredient.name} → ${current ?? 'без замены'}'),
+      contentPadding: const EdgeInsets.only(left: 32, right: 16),
+      title: Text(
+        '${member.name}: ${ingredient.name} → ${current ?? 'без замены'}',
+      ),
       subtitle: const Text(
         'Количество по весу 1:1. Проверьте аллергию, '
         'диету и приготовление перед подтверждением.',
@@ -467,19 +505,16 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       trailing: PopupMenuButton<String>(
         tooltip: 'Предложить замену',
         onSelected: (value) {
-          final replacements = {...entry.replacements};
-          if (value.isEmpty) {
-            replacements.remove(ingredient.name);
-          } else {
-            replacements[ingredient.name] = value;
-          }
+          final memberReplacements = _copyMemberReplacements(entry);
+          (memberReplacements[member.id] ??= {})[ingredient.name] = value;
           _replaceEntry(
             WeeklyMealEntry(
               day: entry.day,
               meal: entry.meal,
               recipeId: entry.recipeId,
               portions: {...entry.portions},
-              replacements: replacements,
+              replacements: {...entry.replacements},
+              memberReplacements: memberReplacements,
             ),
           );
         },
@@ -492,7 +527,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     );
   }
 
-  bool _conflictsWithFamily(String candidate) {
+  bool _conflictsWithMember(String candidate, FamilyMember member) {
     final name = WeeklyShoppingCalculator.normalize(candidate);
     final related = <String>[
       name,
@@ -502,30 +537,28 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       if (name.contains('рыб') || name == 'лосось') 'рыб',
       if (name.contains('индейк') || name.contains('курин')) 'птиц',
     ];
-    for (final member in _members) {
-      for (final source in [
-        member.allergies,
-        member.intolerances,
-        member.dislikedFoods,
-      ]) {
-        for (final term in _terms(source)) {
-          if (related.any(
-            (value) => value.contains(term) || term.contains(value),
-          )) {
-            return true;
-          }
+    for (final source in [
+      member.allergies,
+      member.intolerances,
+      member.dislikedFoods,
+    ]) {
+      for (final term in _terms(source)) {
+        if (related.any(
+          (value) => value.contains(term) || term.contains(value),
+        )) {
+          return true;
         }
       }
-      if (member.dietType == 'vegan' &&
-          RegExp(r'сыр|яйц|молок|йогурт|индейк|курин|говядин|рыб|лосос')
-              .hasMatch(name)) {
-        return true;
-      }
+    }
+    if (member.dietType == 'vegan' &&
+        RegExp(r'сыр|яйц|молок|йогурт|индейк|курин|говядин|рыб|лосос')
+            .hasMatch(name)) {
+      return true;
+    }
 
-      if (member.dietType == 'keto' &&
-          RegExp(r'картоф|рис|паста|греч|банан').hasMatch(name)) {
-        return true;
-      }
+    if (member.dietType == 'keto' &&
+        RegExp(r'картоф|рис|паста|греч|банан').hasMatch(name)) {
+      return true;
     }
     return false;
   }

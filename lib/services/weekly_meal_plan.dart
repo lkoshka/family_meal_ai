@@ -18,13 +18,28 @@ class WeeklyMealEntry {
     required this.recipeId,
     required this.portions,
     Map<String, String>? replacements,
-  }) : replacements = replacements ?? {};
+    Map<int, Map<String, String>>? memberReplacements,
+  }) : replacements = replacements ?? {},
+       memberReplacements = memberReplacements ?? {};
 
   final int day;
   final MealTime meal;
   final int recipeId;
   final Map<int, double> portions;
   final Map<String, String> replacements;
+
+  /// A per-person override. An empty value restores the original ingredient
+  /// even when an older saved plan contained a whole-family replacement.
+  final Map<int, Map<String, String>> memberReplacements;
+
+  String? replacementFor(int memberId, String ingredientName) {
+    final person = memberReplacements[memberId];
+    if (person != null && person.containsKey(ingredientName)) {
+      final choice = person[ingredientName]!;
+      return choice.isEmpty ? null : choice;
+    }
+    return replacements[ingredientName];
+  }
 
   double get totalPortions => portions.values.fold(0, (a, b) => a + b);
 
@@ -34,6 +49,10 @@ class WeeklyMealEntry {
     'recipeId': recipeId,
     'portions': {for (final e in portions.entries) '${e.key}': e.value},
     'replacements': replacements,
+    'memberReplacements': {
+      for (final person in memberReplacements.entries)
+        '${person.key}': person.value,
+    },
   };
 
   factory WeeklyMealEntry.fromJson(Map<String, dynamic> json) {
@@ -62,6 +81,12 @@ class WeeklyMealEntry {
       replacements: (json['replacements'] as Map? ?? {}).map(
         (key, value) => MapEntry('$key', '$value'),
       ),
+      memberReplacements: <int, Map<String, String>>{
+        for (final person in (json['memberReplacements'] as Map? ?? {}).entries)
+          int.parse('${person.key}'): (person.value as Map).map<String, String>(
+            (key, value) => MapEntry('$key', '$value'),
+          ),
+      },
     );
   }
 }
@@ -188,27 +213,32 @@ class WeeklyShoppingCalculator {
     final display = <String, String>{};
     for (final entry in entries) {
       if (entry.totalPortions <= 0) continue;
-      for (final ingredient
-          in ingredients[entry.recipeId] ?? <PlannedIngredient>[]) {
-        if (ingredient.recipeServings <= 0) continue;
-        final grams = ingredient.grams;
-        final replacementName = grams == null
-            ? null
-            : entry.replacements[ingredient.name];
-        final replacement = replacementName == null
-            ? null
-            : replacementIngredients[normalize(replacementName)];
-        // An unknown replacement cannot silently change the shopping list.
-        final selected = replacement ?? ingredient;
-        final multiplier = entry.totalPortions / ingredient.recipeServings;
-        final amount = grams == null
-            ? ingredient.amount * multiplier
-            : grams * multiplier;
-        if (!amount.isFinite || amount <= 0) continue;
-        final unit = grams == null ? ingredient.unit : 'г';
-        final key = '${normalize(selected.name)}|$unit';
-        needed.update(key, (value) => value + amount, ifAbsent: () => amount);
-        display[key] = selected.name;
+      for (final person in entry.portions.entries) {
+        if (!person.value.isFinite || person.value <= 0) {
+          continue;
+        }
+        for (final ingredient
+            in ingredients[entry.recipeId] ?? <PlannedIngredient>[]) {
+          if (ingredient.recipeServings <= 0) continue;
+          final grams = ingredient.grams;
+          final replacementName = grams == null
+              ? null
+              : entry.replacementFor(person.key, ingredient.name);
+          final replacement = replacementName == null
+              ? null
+              : replacementIngredients[normalize(replacementName)];
+          // An unknown replacement cannot silently change the shopping list.
+          final selected = replacement ?? ingredient;
+          final multiplier = person.value / ingredient.recipeServings;
+          final amount = grams == null
+              ? ingredient.amount * multiplier
+              : grams * multiplier;
+          if (!amount.isFinite || amount <= 0) continue;
+          final unit = grams == null ? ingredient.unit : 'г';
+          final key = '${normalize(selected.name)}|$unit';
+          needed.update(key, (value) => value + amount, ifAbsent: () => amount);
+          display[key] = selected.name;
+        }
       }
     }
     final available = <String, double>{};
@@ -251,31 +281,43 @@ class WeeklyShoppingCalculator {
     required WeeklyMealEntry entry,
     required List<PlannedIngredient> ingredients,
     required Map<String, PlannedIngredient> replacements,
+    int? memberId,
   }) {
     var calories = 0.0, protein = 0.0, fat = 0.0, carbs = 0.0;
-    for (final ingredient in ingredients) {
-      final replacementName = entry.replacements[ingredient.name];
-      final selected = replacementName == null
-          ? ingredient
-          : replacements[normalize(replacementName)];
-      if (selected == null ||
-          ingredient.grams == null ||
-          selected.caloriesPer100g == null ||
-          selected.proteinPer100g == null ||
-          selected.fatPer100g == null ||
-          selected.carbsPer100g == null ||
-          ingredient.recipeServings <= 0) {
+    for (final person in entry.portions.entries) {
+      if (memberId != null && memberId != person.key) {
+        continue;
+      }
+      if (person.value == 0) {
+        continue;
+      }
+      if (!person.value.isFinite || person.value < 0) {
         return null;
       }
-      final factor =
-          ingredient.grams! *
-          entry.totalPortions /
-          ingredient.recipeServings /
-          100;
-      calories += selected.caloriesPer100g! * factor;
-      protein += selected.proteinPer100g! * factor;
-      fat += selected.fatPer100g! * factor;
-      carbs += selected.carbsPer100g! * factor;
+      for (final ingredient in ingredients) {
+        final replacementName = entry.replacementFor(
+          person.key,
+          ingredient.name,
+        );
+        final selected = replacementName == null
+            ? ingredient
+            : replacements[normalize(replacementName)];
+        if (selected == null ||
+            ingredient.grams == null ||
+            selected.caloriesPer100g == null ||
+            selected.proteinPer100g == null ||
+            selected.fatPer100g == null ||
+            selected.carbsPer100g == null ||
+            ingredient.recipeServings <= 0) {
+          return null;
+        }
+        final factor =
+            ingredient.grams! * person.value / ingredient.recipeServings / 100;
+        calories += selected.caloriesPer100g! * factor;
+        protein += selected.proteinPer100g! * factor;
+        fat += selected.fatPer100g! * factor;
+        carbs += selected.carbsPer100g! * factor;
+      }
     }
     return MealNutrition(calories, protein, fat, carbs);
   }
