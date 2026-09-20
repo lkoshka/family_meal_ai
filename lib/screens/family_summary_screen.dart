@@ -4,6 +4,7 @@ import '../database/app_database.dart';
 import '../services/nutrition_calculator.dart';
 import '../services/family_menu_planner.dart';
 import 'recipes_screen.dart';
+import 'weekly_plan_screen.dart';
 
 class FamilySummaryScreen extends StatefulWidget {
   final int familyId;
@@ -336,11 +337,11 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
                       width: double.infinity,
                       child: FilledButton.icon(
                         onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Следующий этап — создание общего семейного меню.',
-                              ),
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  WeeklyPlanScreen(familyId: widget.familyId),
                             ),
                           );
                         },

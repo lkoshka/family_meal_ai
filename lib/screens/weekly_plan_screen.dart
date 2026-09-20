@@ -7,6 +7,7 @@ import '../database/app_database.dart';
 import '../services/family_meal_compatibility_service.dart';
 import '../services/nutrition_calculator.dart';
 import '../services/pantry_nutrition.dart';
+import '../services/weekly_auto_planner.dart';
 import '../services/weekly_meal_plan.dart';
 
 class WeeklyPlanScreen extends StatefulWidget {
@@ -26,6 +27,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   List<PantryProduct> _pantry = [];
   late DateTime _monday = WeeklyMealPlan.weekStart(DateTime.now());
   WeeklyMealPlan? _plan;
+  WeeklyMealSchedule? _mealSchedule;
   Future<void> _pendingSave = Future<void>.value();
   bool _loading = true;
   String? _error;
@@ -60,6 +62,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         }
       }
       final plan = await _readWeek(_monday);
+      final schedule = await _readSchedule(members);
       if (!mounted) return;
       setState(() {
         _recipes.addEntries(
@@ -70,6 +73,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         _members = members;
         _pantry = pantry;
         _plan = plan;
+        _mealSchedule = schedule;
         _loading = false;
       });
     } catch (error) {
@@ -89,6 +93,32 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     return saved == null
         ? WeeklyMealPlan(monday: monday)
         : WeeklyMealPlan.decode(saved, monday);
+  }
+
+  Future<WeeklyMealSchedule> _readSchedule(List<FamilyMember> members) async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(
+      WeeklyMealSchedule.storageKey(widget.familyId),
+    );
+    final ids = members.map((member) => member.id);
+    return saved == null
+        ? WeeklyMealSchedule.defaults(ids)
+        : WeeklyMealSchedule.decode(saved, ids);
+  }
+
+  Future<void> _saveSchedule() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = await prefs.setString(
+        WeeklyMealSchedule.storageKey(widget.familyId),
+        _mealSchedule!.encode(),
+      );
+      if (!saved) {
+        throw StateError('Не удалось сохранить режим питания');
+      }
+    } catch (error) {
+      if (mounted) _showError(error);
+    }
   }
 
   Future<void> _changeWeek(int weeks) async {
@@ -161,7 +191,9 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     };
     return {
       for (final member in _members)
-        member.id: _portionFor(member, recipe, share),
+        member.id: _mealSchedule!.enabled(member.id, meal)
+            ? _portionFor(member, recipe, share)
+            : 0,
     };
   }
 
@@ -280,37 +312,56 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       _showError('Сначала добавьте членов семьи');
       return;
     }
-    final safe =
-        _recipes.values
-            .where(
-              (recipe) =>
-                  _compatibility(recipe).level ==
-                  MealCompatibilityLevel.compatible,
-            )
-            .toList()
-          ..sort((a, b) => a.name.compareTo(b.name));
-    if (safe.isEmpty) {
+    final candidates = <AutoRecipeCandidate>[];
+    for (final recipe in _recipes.values) {
+      final result = _compatibility(recipe);
+      if (result.level != MealCompatibilityLevel.compatible) {
+        continue;
+      }
+      candidates.add(
+        AutoRecipeCandidate(
+          id: recipe.id,
+          name: recipe.name,
+          prepMinutes: recipe.prepMinutes,
+          likedMatches: result.members.fold(
+            0,
+            (sum, member) => sum + member.likedMatches.length,
+          ),
+        ),
+      );
+    }
+    if (candidates.isEmpty) {
       _showError(
         'Нет рецептов, подходящих всей семье. Выберите вручную с адаптацией.',
       );
       return;
     }
-    var index = 0;
+    final usage = <int, int>{};
+    for (final entry in _plan!.entries) {
+      usage.update(entry.recipeId, (count) => count + 1, ifAbsent: () => 1);
+    }
+    final previousByMeal = <MealTime, int>{};
     setState(() {
       for (var day = 0; day < 7; day++) {
         for (final meal in MealTime.values) {
-          if (_entry(day, meal) != null) continue;
-          final matching = safe.where((recipe) {
-            final name = recipe.name.toLowerCase();
-            return meal == MealTime.breakfast
-                ? RegExp(r'омлет|яичниц|каша|йогурт|творог|блин').hasMatch(name)
-                : meal == MealTime.snack
-                ? RegExp(r'салат|йогурт|творог|яблок|банан').hasMatch(name)
-                : !RegExp(r'омлет|яичниц|каша').hasMatch(name);
-          }).toList();
-          final choices = matching.isEmpty ? safe : matching;
-          final recipe = choices[index % choices.length];
-          index++;
+          final existing = _entry(day, meal);
+          if (existing != null) {
+            previousByMeal[meal] = existing.recipeId;
+            continue;
+          }
+          if (!_mealSchedule!.anyoneEnabled(
+            _members.map((member) => member.id),
+            meal,
+          )) {
+            continue;
+          }
+          final selected = SmartWeeklyMenuSelector.choose(
+            meal: meal,
+            candidates: candidates,
+            usage: usage,
+            previousRecipeId: previousByMeal[meal],
+          );
+          final recipe = _recipes[selected.id]!;
           _plan!.entries.add(
             WeeklyMealEntry(
               day: day,
@@ -319,9 +370,119 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
               portions: _suggestedPortions(recipe, meal),
             ),
           );
+          usage.update(recipe.id, (count) => count + 1, ifAbsent: () => 1);
+          previousByMeal[meal] = recipe.id;
         }
       }
     });
+    _save();
+  }
+
+  Future<void> _configureMeals() async {
+    final edited = {
+      for (final member in _members)
+        member.id: {...?_mealSchedule!.mealsByMember[member.id]},
+    };
+    final result = await showDialog<Map<int, Set<MealTime>>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: const Text('Кто какие приёмы пищи ест'),
+          content: SizedBox(
+            width: 520,
+            height: 460,
+            child: ListView(
+              children: [
+                const Text(
+                  'Настройка действует для автоматического меню. '
+                  'Например, если человек не завтракает, его порция утром '
+                  'будет равна нулю.',
+                ),
+                const SizedBox(height: 12),
+                for (final member in _members) ...[
+                  Text(
+                    member.name,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  for (final meal in MealTime.values)
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(meal.title),
+                      value: edited[member.id]!.contains(meal),
+                      onChanged: (selected) => refresh(() {
+                        if (selected ?? false) {
+                          edited[member.id]!.add(meal);
+                        } else {
+                          edited[member.id]!.remove(meal);
+                        }
+                      }),
+                    ),
+                  const Divider(),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, edited),
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    final previous = _mealSchedule!;
+    final schedule = WeeklyMealSchedule(result);
+    final updated = <WeeklyMealEntry>[];
+    for (final entry in _plan!.entries) {
+      final portions = {...entry.portions};
+      final recipe = _recipes[entry.recipeId];
+      for (final member in _members) {
+        final wasEnabled = previous.enabled(member.id, entry.meal);
+        final isEnabled = schedule.enabled(member.id, entry.meal);
+        if (!isEnabled) {
+          portions[member.id] = 0;
+        } else if (!wasEnabled &&
+            (portions[member.id] ?? 0) == 0 &&
+            recipe != null) {
+          final share = switch (entry.meal) {
+            MealTime.breakfast => 0.25,
+            MealTime.lunch => 0.30,
+            MealTime.dinner => 0.30,
+            MealTime.snack => 0.15,
+          };
+          portions[member.id] = _portionFor(member, recipe, share);
+        }
+      }
+      updated.add(
+        WeeklyMealEntry(
+          day: entry.day,
+          meal: entry.meal,
+          recipeId: entry.recipeId,
+          portions: portions,
+          replacements: {...entry.replacements},
+          memberReplacements: _copyMemberReplacements(entry),
+        ),
+      );
+    }
+    setState(() {
+      _mealSchedule = schedule;
+      _plan!.entries
+        ..clear()
+        ..addAll(updated);
+    });
+    await _saveSchedule();
     _save();
   }
 
@@ -394,8 +555,10 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           ListTile(
             title: Text(member.name),
             subtitle: Text(
-              '${_quantity(entry.portions[member.id] ?? 0)} порций'
-              '${_memberNutritionLabel(entry, recipe, member.id)}',
+              (entry.portions[member.id] ?? 0) == 0
+                  ? 'Не участвует в этом приёме пищи'
+                  : '${_quantity(entry.portions[member.id] ?? 0)} порций'
+                        '${_memberNutritionLabel(entry, recipe, member.id)}',
             ),
             trailing: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -440,10 +603,13 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
               ],
             ),
           ),
-          for (final ingredient
-              in _ingredients[recipe.id] ?? <RecipeIngredient>[])
-            if (IngredientSuggestions.alternatives.containsKey(ingredient.name))
-              _replacementMenu(entry, ingredient, member),
+          if ((entry.portions[member.id] ?? 0) > 0)
+            for (final ingredient
+                in _ingredients[recipe.id] ?? <RecipeIngredient>[])
+              if (IngredientSuggestions.alternatives.containsKey(
+                ingredient.name,
+              ))
+                _replacementMenu(entry, ingredient, member),
         ],
         if (result.level != MealCompatibilityLevel.compatible)
           const Padding(
@@ -667,10 +833,20 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                           ),
                         ],
                       ),
-                      TextButton.icon(
-                        onPressed: _fillWeek,
-                        icon: const Icon(Icons.auto_awesome),
-                        label: const Text('Заполнить пустые приёмы пищи'),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        children: [
+                          TextButton.icon(
+                            onPressed: _configureMeals,
+                            icon: const Icon(Icons.tune),
+                            label: const Text('Кто какие приёмы пищи ест'),
+                          ),
+                          TextButton.icon(
+                            onPressed: _fillWeek,
+                            icon: const Icon(Icons.auto_awesome),
+                            label: const Text('Заполнить пустые приёмы пищи'),
+                          ),
+                        ],
                       ),
                       Expanded(
                         child: ListView.builder(
