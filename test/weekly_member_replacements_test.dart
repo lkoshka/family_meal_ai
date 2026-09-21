@@ -152,4 +152,45 @@ void main() {
       0,
     );
   });
+
+  test('omitted allergen stays for family but not for allergic member', () {
+    final entry = WeeklyMealEntry(
+      day: 0,
+      meal: MealTime.dinner,
+      recipeId: 4,
+      portions: {11: 1, 12: 1},
+      memberReplacements: {
+        11: {'Картофель': WeeklyMealEntry.omitIngredient},
+      },
+    );
+    final shopping = WeeklyShoppingCalculator.calculate(
+      entries: [entry],
+      ingredients: {
+        4: [potato],
+      },
+      pantry: const [],
+      replacementIngredients: replacementCatalog,
+    );
+
+    expect(shopping.single.name, 'Картофель');
+    expect(shopping.single.required, 100);
+    expect(
+      WeeklyShoppingCalculator.nutrition(
+        entry: entry,
+        ingredients: [potato],
+        replacements: replacementCatalog,
+        memberId: 11,
+      )!.calories,
+      0,
+    );
+    expect(
+      WeeklyShoppingCalculator.nutrition(
+        entry: entry,
+        ingredients: [potato],
+        replacements: replacementCatalog,
+        memberId: 12,
+      )!.calories,
+      80,
+    );
+  });
 }

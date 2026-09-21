@@ -93,4 +93,29 @@ void main() {
       3,
     );
   });
+
+  test('manual recommendation ranking uses the same deterministic score', () {
+    const favourite = AutoRecipeCandidate(
+      id: 1,
+      name: 'Омлет с любимым сыром',
+      likedMatches: 2,
+    );
+    const repeated = AutoRecipeCandidate(
+      id: 2,
+      name: 'Омлет с овощами',
+      likedMatches: 0,
+    );
+    const unsuitable = AutoRecipeCandidate(
+      id: 3,
+      name: 'Куриный суп',
+      likedMatches: 0,
+    );
+    final ranked = SmartWeeklyMenuSelector.rank(
+      meal: MealTime.breakfast,
+      candidates: const [repeated, unsuitable, favourite],
+      usage: const {2: 1},
+      previousRecipeId: 2,
+    );
+    expect(ranked.map((item) => item.id), [1, 3, 2]);
+  });
 }

@@ -73,25 +73,22 @@ class AutoRecipeCandidate {
 
 /// Deterministic scoring: preferences first, then variety and meal suitability.
 class SmartWeeklyMenuSelector {
-  static AutoRecipeCandidate choose({
+  static List<AutoRecipeCandidate> rank({
     required MealTime meal,
-    required List<AutoRecipeCandidate> candidates,
+    required Iterable<AutoRecipeCandidate> candidates,
     required Map<int, int> usage,
     int? previousRecipeId,
   }) {
-    if (candidates.isEmpty) {
-      throw ArgumentError.value(candidates, 'candidates', 'must not be empty');
-    }
-    final ranked = [...candidates]
+    final ranked = candidates.toList()
       ..sort((left, right) {
         final scoreCompare =
-            _score(
+            scoreFor(
               right,
               meal: meal,
               usage: usage,
               previousRecipeId: previousRecipeId,
             ).compareTo(
-              _score(
+              scoreFor(
                 left,
                 meal: meal,
                 usage: usage,
@@ -104,10 +101,28 @@ class SmartWeeklyMenuSelector {
         final nameCompare = left.name.compareTo(right.name);
         return nameCompare != 0 ? nameCompare : left.id.compareTo(right.id);
       });
+    return ranked;
+  }
+
+  static AutoRecipeCandidate choose({
+    required MealTime meal,
+    required List<AutoRecipeCandidate> candidates,
+    required Map<int, int> usage,
+    int? previousRecipeId,
+  }) {
+    if (candidates.isEmpty) {
+      throw ArgumentError.value(candidates, 'candidates', 'must not be empty');
+    }
+    final ranked = rank(
+      meal: meal,
+      candidates: candidates,
+      usage: usage,
+      previousRecipeId: previousRecipeId,
+    );
     return ranked.first;
   }
 
-  static int _score(
+  static int scoreFor(
     AutoRecipeCandidate item, {
     required MealTime meal,
     required Map<int, int> usage,

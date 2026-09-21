@@ -12,6 +12,8 @@ extension MealTimeTitle on MealTime {
 }
 
 class WeeklyMealEntry {
+  static const omitIngredient = '__omit_for_member__';
+
   WeeklyMealEntry({
     required this.day,
     required this.meal,
@@ -40,6 +42,9 @@ class WeeklyMealEntry {
     }
     return replacements[ingredientName];
   }
+
+  bool omittedFor(int memberId, String ingredientName) =>
+      memberReplacements[memberId]?[ingredientName] == omitIngredient;
 
   double get totalPortions => portions.values.fold(0, (a, b) => a + b);
 
@@ -224,6 +229,9 @@ class WeeklyShoppingCalculator {
           final replacementName = grams == null
               ? null
               : entry.replacementFor(person.key, ingredient.name);
+          if (replacementName == WeeklyMealEntry.omitIngredient) {
+            continue;
+          }
           final replacement = replacementName == null
               ? null
               : replacementIngredients[normalize(replacementName)];
@@ -299,6 +307,9 @@ class WeeklyShoppingCalculator {
           person.key,
           ingredient.name,
         );
+        if (replacementName == WeeklyMealEntry.omitIngredient) {
+          continue;
+        }
         final selected = replacementName == null
             ? ingredient
             : replacements[normalize(replacementName)];
@@ -336,7 +347,9 @@ class IngredientSuggestions {
     'Шпинат': ['Брокколи'],
     'Томаты': ['Перец сладкий'],
     'Шампиньоны': ['Кабачок'],
+    'Баклажан': ['Кабачок', 'Шампиньоны', 'Перец сладкий'],
     'Лосось': ['Филе белой рыбы'],
+    'Креветки': ['Филе белой рыбы', 'Куриная грудка', 'Филе индейки', 'Тофу'],
     'Яйцо': ['Тофу'],
     'Натуральный йогурт': ['Тофу'],
   };
