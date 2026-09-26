@@ -24,10 +24,49 @@ class DailyMealBalanceResult {
   double get difference => totalCalories - targetCalories;
 }
 
+class DailyMemberBalanceProfile {
+  const DailyMemberBalanceProfile({
+    required this.memberId,
+    required this.targetCalories,
+    required this.caloriesPerPortion,
+  });
+
+  final int memberId;
+  final double targetCalories;
+  final Map<MealTime, double> caloriesPerPortion;
+}
+
+class DailyMealReplacementOption {
+  const DailyMealReplacementOption({
+    required this.meal,
+    required this.recipeId,
+    required this.caloriesPerPortionByMember,
+  });
+
+  final MealTime meal;
+  final int recipeId;
+  final Map<int, double> caloriesPerPortionByMember;
+}
+
+class DailyMealReplacementDecision {
+  const DailyMealReplacementDecision({
+    required this.option,
+    required this.balances,
+  });
+
+  final DailyMealReplacementOption option;
+  final Map<int, DailyMealBalanceResult> balances;
+}
+
 class DailyMenuBalancer {
-  static const _step = 0.5;
+  static const _step = 0.25;
   static const _minimum = 0.5;
-  static const _maximum = 6.0;
+
+  static double maximumPortions(MealTime meal) => switch (meal) {
+    MealTime.breakfast => 1.0,
+    MealTime.lunch || MealTime.dinner => 2.0,
+    MealTime.snack => 1.0,
+  };
 
   static double mealWeight(MealTime meal) => switch (meal) {
     MealTime.breakfast => 0.25,
@@ -67,52 +106,132 @@ class DailyMenuBalancer {
       0,
       (sum, item) => sum + mealWeight(item.meal),
     );
-    final portions = <MealTime, double>{};
+    final initial = <MealTime, double>{};
     for (final item in items) {
       final desired = targetCalories * mealWeight(item.meal) / totalWeight;
-      portions[item.meal] = _roundAndClamp(desired / item.caloriesPerPortion);
+      initial[item.meal] = _roundAndClamp(
+        desired / item.caloriesPerPortion,
+        item.meal,
+      );
     }
 
-    // Half-portions cannot always hit the target exactly. Improve the closest
-    // deterministic combination without creating unrealistic tiny portions.
-    for (var attempt = 0; attempt < 100; attempt++) {
-      final current = _total(items, portions);
-      final currentError = (current - targetCalories).abs();
-      MealTime? bestMeal;
-      double? bestValue;
-      var bestError = currentError;
-      for (final item in items) {
-        final value = portions[item.meal]!;
-        for (final candidate in [value - _step, value + _step]) {
-          if (candidate < _minimum || candidate > _maximum) {
-            continue;
-          }
-          final candidateTotal =
-              current + (candidate - value) * item.caloriesPerPortion;
-          final candidateError = (candidateTotal - targetCalories).abs();
-          if (candidateError + 0.001 < bestError) {
-            bestError = candidateError;
-            bestMeal = item.meal;
-            bestValue = candidate;
-          }
+    // There are at most four meals and only a few realistic half-serving
+    // values for each one.
+    // Checking every combination is cheap and avoids the local minima that a
+    // greedy one-step adjustment can leave hundreds of calories from target.
+    var bestPortions = {...initial};
+    var bestTotalError = (_total(items, bestPortions) - targetCalories).abs();
+    var bestDistributionError = _distributionError(
+      items,
+      bestPortions,
+      targetCalories,
+      totalWeight,
+    );
+    final candidate = <MealTime, double>{};
+
+    void search(int index) {
+      if (index == items.length) {
+        final totalError = (_total(items, candidate) - targetCalories).abs();
+        final distributionError = _distributionError(
+          items,
+          candidate,
+          targetCalories,
+          totalWeight,
+        );
+        if (totalError + 0.001 < bestTotalError ||
+            (totalError <= bestTotalError + 0.001 &&
+                distributionError + 0.001 < bestDistributionError)) {
+          bestTotalError = totalError;
+          bestDistributionError = distributionError;
+          bestPortions = {...candidate};
         }
+        return;
       }
-      if (bestMeal == null || bestValue == null) {
-        break;
+      final meal = items[index].meal;
+      for (
+        var value = _minimum;
+        value <= maximumPortions(meal);
+        value += _step
+      ) {
+        candidate[meal] = value;
+        search(index + 1);
       }
-      portions[bestMeal] = bestValue;
     }
+
+    search(0);
 
     return DailyMealBalanceResult(
-      portions: Map.unmodifiable(portions),
-      totalCalories: _total(items, portions),
+      portions: Map.unmodifiable(bestPortions),
+      totalCalories: _total(items, bestPortions),
       targetCalories: targetCalories,
     );
   }
 
-  static double _roundAndClamp(double value) {
+  static DailyMealReplacementDecision? chooseReplacement({
+    required Iterable<DailyMemberBalanceProfile> profiles,
+    required Iterable<DailyMealReplacementOption> options,
+    double deficitTolerance = 0.10,
+  }) {
+    final people = profiles.toList();
+    if (people.isEmpty) {
+      return null;
+    }
+    final baseline = _balanceProfiles(people);
+    if (!baseline.values.any(
+      (result) => result.difference < -result.targetCalories * deficitTolerance,
+    )) {
+      return null;
+    }
+    var bestBalances = baseline;
+    var bestQuality = _quality(baseline);
+    DailyMealReplacementOption? bestOption;
+    for (final option in options) {
+      final changed = <DailyMemberBalanceProfile>[];
+      var valid = true;
+      for (final person in people) {
+        final calories = {...person.caloriesPerPortion};
+        if (calories.containsKey(option.meal)) {
+          final replacement =
+              option.caloriesPerPortionByMember[person.memberId];
+          if (replacement == null ||
+              !replacement.isFinite ||
+              replacement <= 0) {
+            valid = false;
+            break;
+          }
+          calories[option.meal] = replacement;
+        }
+        changed.add(
+          DailyMemberBalanceProfile(
+            memberId: person.memberId,
+            targetCalories: person.targetCalories,
+            caloriesPerPortion: calories,
+          ),
+        );
+      }
+      if (!valid) {
+        continue;
+      }
+      final balances = _balanceProfiles(changed);
+      final quality = _quality(balances);
+      if (_betterQuality(quality, bestQuality)) {
+        bestQuality = quality;
+        bestBalances = balances;
+        bestOption = option;
+      }
+    }
+    if (bestOption == null) {
+      return null;
+    }
+    return DailyMealReplacementDecision(
+      option: bestOption,
+      balances: Map.unmodifiable(bestBalances),
+    );
+  }
+
+  static double _roundAndClamp(double value, MealTime meal) {
     final rounded = (value / _step).round() * _step;
-    return rounded.clamp(_minimum, _maximum).toDouble();
+    return rounded.clamp(_minimum, maximumPortions(meal)).toDouble();
   }
 
   static double _total(
@@ -122,4 +241,54 @@ class DailyMenuBalancer {
     0,
     (sum, item) => sum + item.caloriesPerPortion * (portions[item.meal] ?? 0),
   );
+
+  static double _distributionError(
+    Iterable<DailyMealBalanceInput> items,
+    Map<MealTime, double> portions,
+    double targetCalories,
+    double totalWeight,
+  ) => items.fold(0, (sum, item) {
+    final desired = targetCalories * mealWeight(item.meal) / totalWeight;
+    final actual = item.caloriesPerPortion * (portions[item.meal] ?? 0);
+    return sum + (actual - desired).abs();
+  });
+
+  static Map<int, DailyMealBalanceResult> _balanceProfiles(
+    Iterable<DailyMemberBalanceProfile> profiles,
+  ) => {
+    for (final person in profiles)
+      person.memberId: balance(
+        targetCalories: person.targetCalories,
+        meals: [
+          for (final meal in person.caloriesPerPortion.entries)
+            DailyMealBalanceInput(
+              meal: meal.key,
+              caloriesPerPortion: meal.value,
+            ),
+        ],
+      ),
+  };
+
+  static ({double maximum, double total}) _quality(
+    Map<int, DailyMealBalanceResult> balances,
+  ) {
+    var maximum = 0.0;
+    var total = 0.0;
+    for (final result in balances.values) {
+      final error = result.difference.abs() / result.targetCalories;
+      if (error > maximum) {
+        maximum = error;
+      }
+      total += error;
+    }
+    return (maximum: maximum, total: total);
+  }
+
+  static bool _betterQuality(
+    ({double maximum, double total}) candidate,
+    ({double maximum, double total}) current,
+  ) =>
+      candidate.maximum + 0.0001 < current.maximum ||
+      ((candidate.maximum - current.maximum).abs() <= 0.0001 &&
+          candidate.total + 0.0001 < current.total);
 }

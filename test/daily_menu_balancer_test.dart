@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('balances a complete day to the calorie target', () {
     final result = DailyMenuBalancer.balance(
-      targetCalories: 2000,
+      targetCalories: 1800,
       meals: const [
         DailyMealBalanceInput(
           meal: MealTime.breakfast,
@@ -17,17 +17,17 @@ void main() {
       ],
     );
 
-    expect(result.portions[MealTime.breakfast], 1);
+    expect(result.portions[MealTime.breakfast], 0.75);
     expect(result.portions[MealTime.lunch], 1.5);
     expect(result.portions[MealTime.dinner], 1);
-    expect(result.portions[MealTime.snack], 1);
-    expect(result.totalCalories, 2000);
+    expect(result.portions[MealTime.snack], 0.75);
+    expect(result.totalCalories, 1800);
     expect(result.difference, 0);
   });
 
   test('normalizes meal shares when breakfast is disabled', () {
     final result = DailyMenuBalancer.balance(
-      targetCalories: 1800,
+      targetCalories: 1200,
       meals: const [
         DailyMealBalanceInput(meal: MealTime.lunch, caloriesPerPortion: 450),
         DailyMealBalanceInput(meal: MealTime.dinner, caloriesPerPortion: 450),
@@ -36,12 +36,12 @@ void main() {
     );
 
     expect(result.portions, isNot(contains(MealTime.breakfast)));
-    expect(result.totalCalories, 1800);
+    expect(result.totalCalories, 1200);
   });
 
   test('uses a smaller portion for a higher-calorie recipe', () {
     final result = DailyMenuBalancer.balance(
-      targetCalories: 2000,
+      targetCalories: 1400,
       meals: const [
         DailyMealBalanceInput(
           meal: MealTime.breakfast,
@@ -54,7 +54,7 @@ void main() {
     );
 
     expect(result.portions[MealTime.dinner], 0.5);
-    expect(result.totalCalories, 2000);
+    expect(result.totalCalories, 1400);
   });
 
   test('never creates a portion smaller than one half', () {
@@ -68,4 +68,103 @@ void main() {
     expect(result.portions[MealTime.dinner], 0.5);
     expect(result.totalCalories, 500);
   });
+
+  test('checks all portion combinations instead of stopping locally', () {
+    final result = DailyMenuBalancer.balance(
+      targetCalories: 1000,
+      meals: const [
+        DailyMealBalanceInput(
+          meal: MealTime.breakfast,
+          caloriesPerPortion: 293,
+        ),
+        DailyMealBalanceInput(meal: MealTime.lunch, caloriesPerPortion: 282),
+        DailyMealBalanceInput(meal: MealTime.dinner, caloriesPerPortion: 300),
+        DailyMealBalanceInput(meal: MealTime.snack, caloriesPerPortion: 219),
+      ],
+    );
+
+    expect(result.difference.abs(), lessThan(75));
+  });
+
+  test('chooses a recipe replacement when portions cannot close a deficit', () {
+    final decision = DailyMenuBalancer.chooseReplacement(
+      profiles: const [
+        DailyMemberBalanceProfile(
+          memberId: 7,
+          targetCalories: 1000,
+          caloriesPerPortion: {
+            MealTime.breakfast: 50,
+            MealTime.lunch: 50,
+            MealTime.dinner: 50,
+            MealTime.snack: 50,
+          },
+        ),
+      ],
+      options: const [
+        DailyMealReplacementOption(
+          meal: MealTime.dinner,
+          recipeId: 10,
+          caloriesPerPortionByMember: {7: 100},
+        ),
+        DailyMealReplacementOption(
+          meal: MealTime.dinner,
+          recipeId: 20,
+          caloriesPerPortionByMember: {7: 900},
+        ),
+      ],
+    );
+
+    expect(decision, isNotNull);
+    expect(decision!.option.recipeId, 20);
+    expect(decision.balances[7]!.difference.abs(), lessThan(100));
+  });
+
+  test('never assigns more than one standard plate to one person', () {
+    final result = DailyMenuBalancer.balance(
+      targetCalories: 3000,
+      meals: const [
+        DailyMealBalanceInput(
+          meal: MealTime.breakfast,
+          caloriesPerPortion: 100,
+        ),
+        DailyMealBalanceInput(meal: MealTime.lunch, caloriesPerPortion: 100),
+        DailyMealBalanceInput(meal: MealTime.dinner, caloriesPerPortion: 100),
+        DailyMealBalanceInput(meal: MealTime.snack, caloriesPerPortion: 100),
+      ],
+    );
+
+    expect(result.portions[MealTime.breakfast], 1);
+    expect(result.portions[MealTime.lunch], 2);
+    expect(result.portions[MealTime.dinner], 2);
+    expect(result.portions[MealTime.snack], 1);
+  });
+
+  test(
+    'does not replace a recipe when portions are already close to target',
+    () {
+      final decision = DailyMenuBalancer.chooseReplacement(
+        profiles: const [
+          DailyMemberBalanceProfile(
+            memberId: 7,
+            targetCalories: 1000,
+            caloriesPerPortion: {
+              MealTime.breakfast: 250,
+              MealTime.lunch: 250,
+              MealTime.dinner: 250,
+              MealTime.snack: 250,
+            },
+          ),
+        ],
+        options: const [
+          DailyMealReplacementOption(
+            meal: MealTime.dinner,
+            recipeId: 20,
+            caloriesPerPortionByMember: {7: 500},
+          ),
+        ],
+      );
+
+      expect(decision, isNull);
+    },
+  );
 }

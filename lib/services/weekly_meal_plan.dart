@@ -11,6 +11,28 @@ extension MealTimeTitle on MealTime {
   };
 }
 
+class PersonalMealAddition {
+  const PersonalMealAddition({required this.name, required this.grams});
+
+  final String name;
+  final double grams;
+
+  Map<String, dynamic> toJson() => {'name': name, 'grams': grams};
+
+  factory PersonalMealAddition.fromJson(Map<String, dynamic> json) {
+    final name = json['name'];
+    final grams = json['grams'];
+    if (name is! String ||
+        name.trim().isEmpty ||
+        grams is! num ||
+        !grams.isFinite ||
+        grams <= 0) {
+      throw const FormatException('Invalid personal meal addition.');
+    }
+    return PersonalMealAddition(name: name, grams: grams.toDouble());
+  }
+}
+
 class WeeklyMealEntry {
   static const omitIngredient = '__omit_for_member__';
 
@@ -21,8 +43,10 @@ class WeeklyMealEntry {
     required this.portions,
     Map<String, String>? replacements,
     Map<int, Map<String, String>>? memberReplacements,
+    Map<int, List<PersonalMealAddition>>? memberAdditions,
   }) : replacements = replacements ?? {},
-       memberReplacements = memberReplacements ?? {};
+       memberReplacements = memberReplacements ?? {},
+       memberAdditions = memberAdditions ?? {};
 
   final int day;
   final MealTime meal;
@@ -33,6 +57,7 @@ class WeeklyMealEntry {
   /// A per-person override. An empty value restores the original ingredient
   /// even when an older saved plan contained a whole-family replacement.
   final Map<int, Map<String, String>> memberReplacements;
+  final Map<int, List<PersonalMealAddition>> memberAdditions;
 
   String? replacementFor(int memberId, String ingredientName) {
     final person = memberReplacements[memberId];
@@ -57,6 +82,10 @@ class WeeklyMealEntry {
     'memberReplacements': {
       for (final person in memberReplacements.entries)
         '${person.key}': person.value,
+    },
+    'memberAdditions': {
+      for (final person in memberAdditions.entries)
+        '${person.key}': person.value.map((item) => item.toJson()).toList(),
     },
   };
 
@@ -91,6 +120,16 @@ class WeeklyMealEntry {
           int.parse('${person.key}'): (person.value as Map).map<String, String>(
             (key, value) => MapEntry('$key', '$value'),
           ),
+      },
+      memberAdditions: <int, List<PersonalMealAddition>>{
+        for (final person in (json['memberAdditions'] as Map? ?? {}).entries)
+          int.parse('${person.key}'): (person.value as List)
+              .map(
+                (item) => PersonalMealAddition.fromJson(
+                  Map<String, dynamic>.from(item as Map),
+                ),
+              )
+              .toList(),
       },
     );
   }
@@ -247,6 +286,17 @@ class WeeklyShoppingCalculator {
           needed.update(key, (value) => value + amount, ifAbsent: () => amount);
           display[key] = selected.name;
         }
+        for (final addition
+            in entry.memberAdditions[person.key] ??
+                const <PersonalMealAddition>[]) {
+          final key = '${normalize(addition.name)}|г';
+          needed.update(
+            key,
+            (value) => value + addition.grams,
+            ifAbsent: () => addition.grams,
+          );
+          display[key] = addition.name;
+        }
       }
     }
     final available = <String, double>{};
@@ -324,6 +374,23 @@ class WeeklyShoppingCalculator {
         }
         final factor =
             ingredient.grams! * person.value / ingredient.recipeServings / 100;
+        calories += selected.caloriesPer100g! * factor;
+        protein += selected.proteinPer100g! * factor;
+        fat += selected.fatPer100g! * factor;
+        carbs += selected.carbsPer100g! * factor;
+      }
+      for (final addition
+          in entry.memberAdditions[person.key] ??
+              const <PersonalMealAddition>[]) {
+        final selected = replacements[normalize(addition.name)];
+        if (selected == null ||
+            selected.caloriesPer100g == null ||
+            selected.proteinPer100g == null ||
+            selected.fatPer100g == null ||
+            selected.carbsPer100g == null) {
+          return null;
+        }
+        final factor = addition.grams / 100;
         calories += selected.caloriesPer100g! * factor;
         protein += selected.proteinPer100g! * factor;
         fat += selected.fatPer100g! * factor;
