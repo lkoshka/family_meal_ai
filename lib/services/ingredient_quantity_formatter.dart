@@ -1,8 +1,5 @@
 class IngredientDisplayQuantity {
-  const IngredientDisplayQuantity({
-    required this.amount,
-    required this.unit,
-  });
+  const IngredientDisplayQuantity({required this.amount, required this.unit});
 
   final double amount;
   final String unit;
@@ -29,7 +26,7 @@ class IngredientQuantityFormatter {
     final scaledAmount = amount * multiplier;
     if (normalizedUnit == 'шт' || normalizedUnit == 'шт.') {
       return IngredientDisplayQuantity(
-        amount: forCooking ? scaledAmount.ceilToDouble() : scaledAmount,
+        amount: _wholeItems(scaledAmount, forCooking: forCooking),
         unit: 'шт.',
       );
     }
@@ -42,7 +39,7 @@ class IngredientQuantityFormatter {
     if (RegExp(r'(^|\s)яйц').hasMatch(normalizedName)) {
       final pieces = grams / 50;
       return IngredientDisplayQuantity(
-        amount: forCooking ? pieces.ceilToDouble() : pieces,
+        amount: _wholeItems(pieces, forCooking: forCooking),
         unit: 'шт.',
       );
     }
@@ -60,15 +57,31 @@ class IngredientQuantityFormatter {
     _ => amount,
   };
 
-  static bool _isLiquid(String name) => RegExp(
-    r'вода|молок|сливк|кефир|бульон|сок|уксус|соус|'
-    r'оливков.*масл|растительн.*масл|подсолнечн.*масл|кунжутн.*масл',
-  ).hasMatch(name);
+  static double _wholeItems(double value, {required bool forCooking}) =>
+      forCooking
+      ? value.ceilToDouble()
+      : value.roundToDouble().clamp(1, double.infinity).toDouble();
+
+  static bool _isLiquid(String name) {
+    // The phrase describes the packing medium, not the product itself.
+    // Canned tuna and similar solid foods must remain measured by weight.
+    if (name.contains('в собственном соку')) {
+      return false;
+    }
+    // «Сливочное масло» содержит корень «сливк», но должно
+    // оставаться в граммах, а не превращаться в миллилитры как сливки.
+    if (RegExp(r'сливочн.*масл').hasMatch(name)) {
+      return false;
+    }
+    return RegExp(
+      r'вода|молок|сливк|кефир|бульон|сок|уксус|соус|'
+      r'оливков.*масл|растительн.*масл|подсолнечн.*масл|кунжутн.*масл',
+    ).hasMatch(name);
+  }
 
   static double _density(String name) {
-    if (RegExp(
-      r'оливков.*масл|растительн.*масл|подсолнечн.*масл|кунжутн.*масл',
-    ).hasMatch(name)) {
+    if (RegExp(r'оливков.*масл|растительн.*масл|подсолнечн.*масл|кунжутн.*масл')
+        .hasMatch(name)) {
       return 0.92;
     }
     if (RegExp(r'молок|сливк|кефир').hasMatch(name)) {

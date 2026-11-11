@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/app_database.dart';
@@ -79,6 +80,13 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         _loading = false;
       });
       final clamped = _clampLegacyPortions();
+      if (clamped) {
+        for (var day = 0; day < 7; day++) {
+          _clearDayAdditions(day);
+          _balanceDayInPlace(day);
+          _addDayExtras(day);
+        }
+      }
       final adapted = _applyAutomaticPlanReplacements();
       if (clamped || adapted) {
         _save();
@@ -194,6 +202,18 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         ingredients: _ingredients[recipe.id] ?? <RecipeIngredient>[],
       );
 
+  FamilyMealCompatibilityResult _compatibilityForMeal(
+    Recipe recipe,
+    MealTime meal,
+  ) => FamilyMealCompatibilityService.checkRecipe(
+    recipe: recipe,
+    members: [
+      for (final member in _members)
+        if (_mealSchedule!.enabled(member.id, meal)) member,
+    ],
+    ingredients: _ingredients[recipe.id] ?? <RecipeIngredient>[],
+  );
+
   Map<int, double> _suggestedPortions(Recipe recipe, MealTime meal) {
     final share = switch (meal) {
       MealTime.breakfast => 0.25,
@@ -221,7 +241,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       final suggested =
           (calories * share / recipe.caloriesPerServing * 2).round() / 2;
       return suggested
-          .clamp(0.5, DailyMenuBalancer.maximumPortions(meal))
+          .clamp(0.5, _maximumPortionsForMember(member.id, meal, recipe.id))
           .toDouble();
     } catch (_) {
       return 1;
@@ -332,8 +352,12 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   bool _clampLegacyPortions() {
     var changed = false;
     for (final entry in _plan!.entries) {
-      final maximum = DailyMenuBalancer.maximumPortions(entry.meal);
       for (final person in entry.portions.entries.toList()) {
+        final maximum = _maximumPortionsForMember(
+          person.key,
+          entry.meal,
+          entry.recipeId,
+        );
         if (person.value > maximum) {
           entry.portions[person.key] = maximum;
           changed = true;
@@ -439,11 +463,56 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
               caloriesPerPortion: meal.value,
             ),
         ],
+        maximumPortionsByMeal: {
+          for (final meal in profile.caloriesPerPortion.keys)
+            meal: _maximumPortionsForMember(
+              profile.memberId,
+              meal,
+              entries[meal]?.recipeId,
+            ),
+        },
       );
       for (final entry in entries.values) {
         entry.portions[profile.memberId] = balanced.portions[entry.meal] ?? 0;
       }
     }
+  }
+
+  double _maximumPortionsForMember(int memberId, MealTime meal, int? recipeId) {
+    final enabledMeals = MealTime.values
+        .where((item) => _mealSchedule!.enabled(memberId, item))
+        .length;
+    var maximum = DailyMenuBalancer.maximumPortionsForSchedule(
+      meal,
+      enabledMeals: enabledMeals,
+    );
+    if (recipeId == null ||
+        (meal != MealTime.lunch && meal != MealTime.dinner)) {
+      return maximum;
+    }
+    final recipe = _recipes[recipeId];
+    if (recipe == null || recipe.servings <= 0) {
+      return maximum;
+    }
+    for (final ingredient
+        in _ingredients[recipeId] ?? const <RecipeIngredient>[]) {
+      if (SmartWeeklyMenuSelector.primaryProteinGroup(ingredient.name) ==
+          null) {
+        continue;
+      }
+      final weight = ingredient.weightGrams;
+      if (weight == null || !weight.isFinite || weight <= 0) {
+        continue;
+      }
+      final candidate = DailyMenuBalancer.maximumPortionsForProteinWeight(
+        scheduleMaximum: maximum,
+        proteinGramsPerPortion: weight / recipe.servings,
+      );
+      if (candidate < maximum) {
+        maximum = candidate;
+      }
+    }
+    return maximum;
   }
 
   void _clearDayAdditions(int day) {
@@ -462,15 +531,38 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         continue;
       }
       var actual = _memberDayCalories(day, member.id) ?? 0;
+      final enabledMeals = MealTime.values
+          .where((meal) => _mealSchedule!.enabled(member.id, meal))
+          .length;
       final used = <String>{};
+      final additionsByMeal = <MealTime, int>{};
+      final mealsWithStarch = <MealTime>{};
       for (final entry in entries) {
+        // Ingredients from meals this person skips must not block a useful
+        // personal side at lunch or dinner.
+        if ((entry.portions[member.id] ?? 0) > 0 &&
+            _mealSchedule!.enabled(member.id, entry.meal)) {
+          for (final ingredient
+              in _ingredients[entry.recipeId] ?? const <RecipeIngredient>[]) {
+            used.add(WeeklyShoppingCalculator.normalize(ingredient.name));
+          }
+        }
         for (final addition
             in entry.memberAdditions[member.id] ??
                 const <PersonalMealAddition>[]) {
-          used.add(WeeklyShoppingCalculator.normalize(addition.name));
+          final key = WeeklyShoppingCalculator.normalize(addition.name);
+          used.add(key);
+          additionsByMeal.update(
+            entry.meal,
+            (count) => count + 1,
+            ifAbsent: () => 1,
+          );
+          if (SmartWeeklyMenuSelector.isStarchAddition(addition.name)) {
+            mealsWithStarch.add(entry.meal);
+          }
         }
       }
-      for (var attempt = 0; attempt < 8; attempt++) {
+      for (var attempt = 0; attempt < 12; attempt++) {
         final missing = target - actual;
         if (missing <= target * 0.05) {
           break;
@@ -482,19 +574,45 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           double calories,
         })?
         best;
-        var bestError = missing.abs();
+        var bestScore = double.infinity;
         for (final entry in entries) {
           if ((entry.portions[member.id] ?? 0) <= 0 ||
               !_mealSchedule!.enabled(member.id, entry.meal)) {
             continue;
           }
-          for (final suggestion in _extraSuggestions(entry.meal)) {
+          final additionsInMeal = additionsByMeal[entry.meal] ?? 0;
+          if (additionsInMeal >=
+              SmartWeeklyMenuSelector.maximumPersonalAdditions(
+                entry.meal,
+                enabledMeals: enabledMeals,
+              )) {
+            continue;
+          }
+          for (final suggestion in _extraSuggestions(
+            entry.meal,
+            enabledMeals: enabledMeals,
+          )) {
             final key = WeeklyShoppingCalculator.normalize(suggestion.name);
+            final recipeIngredientNames =
+                (_ingredients[entry.recipeId] ?? const <RecipeIngredient>[])
+                    .map(
+                      (ingredient) =>
+                          WeeklyShoppingCalculator.normalize(ingredient.name),
+                    )
+                    .toSet();
             if (used.contains(key) ||
+                recipeIngredientNames.contains(key) ||
+                _weeklyAdditionUseCount(member.id, key) >=
+                    SmartWeeklyMenuSelector.maximumWeeklyAdditionUses ||
                 _conflictsWithMember(suggestion.name, member)) {
               continue;
             }
-            final grams = suggestion.grams;
+            final isStarch = SmartWeeklyMenuSelector.isStarchAddition(
+              suggestion.name,
+            );
+            if (isStarch && mealsWithStarch.contains(entry.meal)) {
+              continue;
+            }
             final product = _ingredientNutrition[key];
             final caloriesPer100g = product?.caloriesPer100g;
             if (product == null ||
@@ -505,13 +623,29 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                 product.carbsPer100g == null) {
               continue;
             }
-            if (member.dietType == 'keto' && product.carbsPer100g! > 12) {
+            if (!SmartWeeklyMenuSelector.isAdditionAllowedForDiet(
+              productName: suggestion.name,
+              carbsPer100g: product.carbsPer100g!,
+              dietType: member.dietType,
+            )) {
               continue;
             }
+            final grams = suggestion.grams;
             final calories = caloriesPer100g * grams / 100;
-            final error = (missing - calories).abs();
-            if (error + 0.001 < bestError) {
-              bestError = error;
+            // An addition should move the day closer to the target, not turn
+            // a small deficit into a larger surplus.
+            if ((missing - calories).abs() + 0.001 >= missing.abs()) {
+              continue;
+            }
+            final score = SmartWeeklyMenuSelector.additionScore(
+              remainingCalories: missing,
+              candidateCalories: calories,
+              targetCalories: target,
+              additionsAlreadyInMeal: additionsInMeal,
+              weeklyUseCount: _weeklyAdditionUseCount(member.id, key),
+            );
+            if (score + 0.001 < bestScore) {
+              bestScore = score;
               best = (
                 entry: entry,
                 product: product,
@@ -533,38 +667,83 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         );
         final key = WeeklyShoppingCalculator.normalize(selected.product.name);
         used.add(key);
+        additionsByMeal.update(
+          selected.entry.meal,
+          (count) => count + 1,
+          ifAbsent: () => 1,
+        );
+        if (SmartWeeklyMenuSelector.isStarchAddition(selected.product.name)) {
+          mealsWithStarch.add(selected.entry.meal);
+        }
         actual += selected.calories;
       }
     }
   }
 
-  List<({String name, double grams})> _extraSuggestions(MealTime meal) =>
-      switch (meal) {
-        MealTime.breakfast => const [
-          (name: 'Миндаль', grams: 30),
-          (name: 'Авокадо', grams: 100),
-          (name: 'Сыр чеддер', grams: 40),
-          (name: 'Натуральный йогурт', grams: 200),
-          (name: 'Творог', grams: 200),
-          (name: 'Банан', grams: 120),
-          (name: 'Яблоко', grams: 150),
-        ],
-        MealTime.snack => const [
-          (name: 'Миндаль', grams: 30),
-          (name: 'Натуральный йогурт', grams: 200),
-          (name: 'Творог', grams: 150),
-          (name: 'Яблоко', grams: 150),
-          (name: 'Банан', grams: 120),
-          (name: 'Сыр чеддер', grams: 40),
-          (name: 'Авокадо', grams: 100),
-        ],
-        MealTime.lunch || MealTime.dinner => const [
-          (name: 'Авокадо', grams: 100),
-          (name: 'Сыр чеддер', grams: 40),
-          (name: 'Натуральный йогурт', grams: 200),
-          (name: 'Творог', grams: 150),
-        ],
-      };
+  int _weeklyAdditionUseCount(int memberId, String normalizedName) {
+    var count = 0;
+    for (final entry in _plan!.entries) {
+      for (final addition
+          in entry.memberAdditions[memberId] ??
+              const <PersonalMealAddition>[]) {
+        if (WeeklyShoppingCalculator.normalize(addition.name) ==
+            normalizedName) {
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+
+  List<({String name, double grams})> _extraSuggestions(
+    MealTime meal, {
+    required int enabledMeals,
+  }) => switch (meal) {
+    MealTime.breakfast => const [
+      (name: 'Миндаль', grams: 30),
+      (name: 'Авокадо', grams: 100),
+      (name: 'Сыр чеддер', grams: 40),
+      (name: 'Натуральный йогурт', grams: 200),
+      (name: 'Творог', grams: 200),
+      (name: 'Банан', grams: 120),
+      (name: 'Яблоко', grams: 150),
+    ],
+    MealTime.snack => const [
+      (name: 'Миндаль', grams: 30),
+      (name: 'Натуральный йогурт', grams: 200),
+      (name: 'Творог', grams: 150),
+      (name: 'Яблоко', grams: 150),
+      (name: 'Банан', grams: 120),
+      (name: 'Сыр чеддер', grams: 40),
+      (name: 'Авокадо', grams: 100),
+    ],
+    MealTime.lunch || MealTime.dinner when enabledMeals <= 2 => const [
+      (name: 'Рис сухой', grams: 100),
+      (name: 'Гречка сухая', grams: 100),
+      (name: 'Паста сухая', grams: 100),
+      (name: 'Картофель', grams: 350),
+      (name: 'Авокадо', grams: 150),
+      (name: 'Миндаль', grams: 60),
+      (name: 'Сыр чеддер', grams: 60),
+      (name: 'Натуральный йогурт', grams: 300),
+      (name: 'Творог', grams: 250),
+      (name: 'Сливочное масло', grams: 25),
+      (name: 'Яйцо', grams: 100),
+    ],
+    MealTime.lunch || MealTime.dinner => const [
+      (name: 'Рис сухой', grams: 70),
+      (name: 'Гречка сухая', grams: 70),
+      (name: 'Паста сухая', grams: 80),
+      (name: 'Картофель', grams: 250),
+      (name: 'Авокадо', grams: 100),
+      (name: 'Миндаль', grams: 30),
+      (name: 'Сыр чеддер', grams: 40),
+      (name: 'Натуральный йогурт', grams: 200),
+      (name: 'Творог', grams: 150),
+      (name: 'Сливочное масло', grams: 15),
+      (name: 'Яйцо', grams: 50),
+    ],
+  };
 
   List<DailyMealReplacementOption> _dayReplacementOptions(
     int day,
@@ -922,52 +1101,84 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   }
 
   bool _fitsMeal(String recipeName, MealTime meal) {
-    final name = recipeName.toLowerCase();
-    final breakfast = RegExp(r'омлет|яичниц|каша|йогурт|творог|блин|вафл');
-    final snack = RegExp(r'салат|йогурт|творог|яблок|банан|орех');
-    return switch (meal) {
-      MealTime.breakfast => breakfast.hasMatch(name),
-      MealTime.snack => snack.hasMatch(name),
-      MealTime.lunch || MealTime.dinner => !breakfast.hasMatch(name),
-    };
+    return SmartWeeklyMenuSelector.isSuitableForMeal(recipeName, meal);
   }
 
-  void _fillWeek() {
+  Future<void> _fillWeek() async {
     if (_members.isEmpty) {
       _showError('Сначала добавьте членов семьи');
       return;
     }
-    final candidates = <AutoRecipeCandidate>[];
-    for (final recipe in _recipes.values) {
-      final result = _compatibility(recipe);
-      if (result.level != MealCompatibilityLevel.compatible) {
-        continue;
-      }
-      candidates.add(
-        AutoRecipeCandidate(
-          id: recipe.id,
-          name: recipe.name,
-          prepMinutes: recipe.prepMinutes,
-          likedMatches: result.members.fold(
-            0,
-            (sum, member) => sum + member.likedMatches.length,
+    if (_plan!.entries.isNotEmpty) {
+      final rebuild = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Пересобрать меню на неделю?'),
+          content: const Text(
+            'Текущие блюда и ручные изменения этой недели будут заменены. '
+            'Настройки приёмов пищи, ограничения и предпочтения сохранятся.',
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Пересобрать'),
+            ),
+          ],
         ),
       );
+      if (rebuild != true || !mounted) {
+        return;
+      }
     }
-    if (candidates.isEmpty) {
+    final candidatesByMeal = <MealTime, List<AutoRecipeCandidate>>{};
+    for (final meal in MealTime.values) {
+      if (!_mealSchedule!.anyoneEnabled(
+        _members.map((member) => member.id),
+        meal,
+      )) {
+        continue;
+      }
+      final candidates = <AutoRecipeCandidate>[];
+      for (final recipe in _recipes.values) {
+        final result = _compatibilityForMeal(recipe, meal);
+        if (result.level != MealCompatibilityLevel.compatible ||
+            !_fitsMeal(recipe.name, meal)) {
+          continue;
+        }
+        candidates.add(
+          AutoRecipeCandidate(
+            id: recipe.id,
+            name: recipe.name,
+            prepMinutes: recipe.prepMinutes,
+            likedMatches: result.members.fold(
+              0,
+              (sum, member) => sum + member.likedMatches.length,
+            ),
+          ),
+        );
+      }
+      candidatesByMeal[meal] = candidates;
+    }
+    if (candidatesByMeal.values.every((candidates) => candidates.isEmpty)) {
       _showError(
         'Нет рецептов, подходящих всей семье. Выберите вручную с адаптацией.',
       );
       return;
     }
-    final usage = <int, int>{};
-    for (final entry in _plan!.entries) {
-      usage.update(entry.recipeId, (count) => count + 1, ifAbsent: () => 1);
-    }
-    final previousByMeal = <MealTime, int>{};
     setState(() {
+      // This action is an explicit rebuild. Starting from an empty week lets
+      // recipe usage scoring create actual variety instead of preserving the
+      // same suitable breakfast and snack from an older generated plan.
+      _plan!.entries.clear();
+      final usage = <int, int>{};
+      final proteinUsage = <String, int>{};
+      final previousByMeal = <MealTime, int>{};
       for (var day = 0; day < 7; day++) {
+        final dayProteinGroups = <String>{};
         for (final meal in MealTime.values) {
           final existing = _entry(day, meal);
           if (existing != null) {
@@ -980,7 +1191,49 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           )) {
             continue;
           }
-          final unusedToday = candidates
+          final mealCandidates =
+              candidatesByMeal[meal] ?? const <AutoRecipeCandidate>[];
+          if (mealCandidates.isEmpty) {
+            continue;
+          }
+          final maximumUses = SmartWeeklyMenuSelector.maximumWeeklyRecipeUses(
+            mealCandidates.length,
+          );
+          final withinWeeklyLimit = mealCandidates.where((candidate) {
+            final count = usage[candidate.id] ?? 0;
+            return SmartWeeklyMenuSelector.belowWeeklyRecipeLimit(
+              count,
+              maximum: maximumUses,
+            );
+          }).toList();
+          // An empty slot is safer than repeating the same recipe every day.
+          if (withinWeeklyLimit.isEmpty) {
+            continue;
+          }
+          final withinProteinLimit =
+              meal == MealTime.lunch || meal == MealTime.dinner
+              ? withinWeeklyLimit
+                    .where(
+                      (candidate) =>
+                          SmartWeeklyMenuSelector.belowWeeklyPrimaryProteinLimit(
+                            candidate.name,
+                            proteinUsage,
+                          ),
+                    )
+                    .toList()
+              : withinWeeklyLimit;
+          // If family restrictions leave no other protein, filling the meal
+          // is better than leaving the slot empty. The score still applies a
+          // strong variety penalty in that fallback.
+          final varietyCandidates = withinProteinLimit.isEmpty
+              ? withinWeeklyLimit
+              : withinProteinLimit;
+          final dailyProteinCandidates =
+              SmartWeeklyMenuSelector.preferUnusedDailyProtein(
+                varietyCandidates,
+                dayProteinGroups,
+              );
+          final unusedToday = dailyProteinCandidates
               .where(
                 (candidate) => !_plan!.entries.any(
                   (entry) => entry.day == day && entry.recipeId == candidate.id,
@@ -989,8 +1242,11 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
               .toList();
           final selected = SmartWeeklyMenuSelector.choose(
             meal: meal,
-            candidates: unusedToday.isEmpty ? candidates : unusedToday,
+            candidates: unusedToday.isEmpty
+                ? dailyProteinCandidates
+                : unusedToday,
             usage: usage,
+            proteinUsage: proteinUsage,
             previousRecipeId: previousByMeal[meal],
           );
           final recipe = _recipes[selected.id]!;
@@ -1003,9 +1259,23 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
             ),
           );
           usage.update(recipe.id, (count) => count + 1, ifAbsent: () => 1);
+          dayProteinGroups.addAll(
+            SmartWeeklyMenuSelector.proteinGroups(recipe.name),
+          );
+          if (meal == MealTime.lunch || meal == MealTime.dinner) {
+            final proteinGroup = SmartWeeklyMenuSelector.primaryProteinGroup(
+              recipe.name,
+            );
+            if (proteinGroup != null) {
+              proteinUsage.update(
+                proteinGroup,
+                (count) => count + 1,
+                ifAbsent: () => 1,
+              );
+            }
+          }
           previousByMeal[meal] = recipe.id;
         }
-        _clearDayAdditions(day);
         _balanceDayInPlace(day);
         _addDayExtras(day);
       }
@@ -1127,9 +1397,15 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     _save();
   }
 
-  String _quantity(double amount) => amount == amount.roundToDouble()
-      ? amount.toStringAsFixed(0)
-      : amount.toStringAsFixed(1);
+  String _quantity(double amount) {
+    if (amount == amount.roundToDouble()) {
+      return amount.toStringAsFixed(0);
+    }
+    if (amount * 10 == (amount * 10).roundToDouble()) {
+      return amount.toStringAsFixed(1);
+    }
+    return amount.toStringAsFixed(2);
+  }
 
   Map<int, Map<String, String>> _copyMemberReplacements(
     WeeklyMealEntry entry,
@@ -1357,14 +1633,25 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                   icon: const Icon(Icons.add),
                   onPressed:
                       (entry.portions[member.id] ?? 0) >=
-                          DailyMenuBalancer.maximumPortions(meal)
+                          _maximumPortionsForMember(
+                            member.id,
+                            meal,
+                            entry.recipeId,
+                          )
                       ? null
                       : () {
                           final portions = {...entry.portions};
-                          portions[member
-                              .id] = ((portions[member.id] ?? 0) + 0.5)
-                              .clamp(0, DailyMenuBalancer.maximumPortions(meal))
-                              .toDouble();
+                          portions[member.id] =
+                              ((portions[member.id] ?? 0) + 0.5)
+                                  .clamp(
+                                    0,
+                                    _maximumPortionsForMember(
+                                      member.id,
+                                      meal,
+                                      entry.recipeId,
+                                    ),
+                                  )
+                                  .toDouble();
                           _replaceEntry(
                             WeeklyMealEntry(
                               day: day,
@@ -1833,6 +2120,102 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         .toList();
   }
 
+  Future<void> _copyToClipboard(String text, String message) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _copyMenu() async {
+    final end = _monday.add(const Duration(days: 6));
+    final buffer = StringBuffer(
+      'Меню на ${_monday.day}.${_monday.month}.${_monday.year}'
+      '–${end.day}.${end.month}.${end.year}\n',
+    );
+    for (var day = 0; day < 7; day++) {
+      final date = _monday.add(Duration(days: day));
+      buffer.writeln('\n${_weekday(day)}, ${date.day}.${date.month}');
+      for (final meal in MealTime.values) {
+        final entry = _entry(day, meal);
+        final recipe = entry == null ? null : _recipes[entry.recipeId];
+        if (entry == null || recipe == null) {
+          buffer.writeln('${meal.title}: не выбрано');
+          continue;
+        }
+        buffer.writeln('${meal.title}: ${recipe.name}');
+        for (final member in _members) {
+          final portion = entry.portions[member.id] ?? 0;
+          if (portion <= 0) {
+            buffer.writeln('  ${member.name}: не участвует');
+            continue;
+          }
+          final nutrition = _memberNutritionLabel(
+            entry,
+            recipe,
+            member.id,
+          ).replaceFirst(' · ', '');
+          buffer.writeln(
+            '  ${member.name}: ${_quantity(portion)} порц.'
+            '${nutrition.isEmpty ? '' : ' · $nutrition'}',
+          );
+          final ingredients = _memberIngredientAmounts(
+            entry,
+            recipe,
+            member.id,
+          );
+          if (ingredients.isNotEmpty) {
+            buffer.writeln('    $ingredients');
+          }
+        }
+      }
+    }
+    await _copyToClipboard(buffer.toString().trim(), 'Меню скопировано');
+  }
+
+  Future<void> _copyShoppingList() async {
+    final rows = WeeklyShoppingCalculator.calculate(
+      entries: _plan!.entries,
+      ingredients: {for (final id in _recipes.keys) id: _forRecipe(id)},
+      pantry: [
+        for (final item in _pantry)
+          PantryStock(
+            item.name,
+            item.weightGrams ?? pantryWeightGrams(item.amount, item.unit),
+          ),
+      ],
+      replacementIngredients: _ingredientNutrition,
+    );
+    final end = _monday.add(const Duration(days: 6));
+    final buffer = StringBuffer(
+      'Покупки на ${_monday.day}.${_monday.month}.${_monday.year}'
+      '–${end.day}.${end.month}.${end.year}\n',
+    );
+    if (rows.isEmpty) {
+      buffer.writeln('Список пуст');
+    } else {
+      for (final row in rows) {
+        final required = '${_quantity(row.required)} ${row.unit}';
+        final toBuy = row.toBuy == 0
+            ? 'есть дома'
+            : 'купить ${_quantity(row.toBuy)} ${row.unit}';
+        buffer.write('${row.name} — нужно $required, $toBuy');
+        if (row.available > 0) {
+          buffer.write(', дома ${_quantity(row.available)} г');
+        }
+        if (!row.stockVerified) {
+          buffer.write(' (запас проверить вручную)');
+        }
+        buffer.writeln();
+      }
+    }
+    await _copyToClipboard(
+      buffer.toString().trim(),
+      'Список покупок скопирован',
+    );
+  }
+
   Widget _shopping() {
     final rows = WeeklyShoppingCalculator.calculate(
       entries: _plan!.entries,
@@ -1848,6 +2231,17 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     );
     return ListView(
       children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: TextButton.icon(
+              onPressed: _copyShoppingList,
+              icon: const Icon(Icons.copy),
+              label: const Text('Копировать покупки'),
+            ),
+          ),
+        ),
         const Padding(
           padding: EdgeInsets.all(16),
           child: Text(
@@ -1928,7 +2322,12 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                           TextButton.icon(
                             onPressed: _fillWeek,
                             icon: const Icon(Icons.auto_awesome),
-                            label: const Text('Заполнить пустые приёмы пищи'),
+                            label: const Text('Обновить и заполнить меню'),
+                          ),
+                          TextButton.icon(
+                            onPressed: _copyMenu,
+                            icon: const Icon(Icons.copy),
+                            label: const Text('Копировать меню'),
                           ),
                         ],
                       ),

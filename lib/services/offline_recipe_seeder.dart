@@ -13,8 +13,9 @@ class OfflineRecipeSeeder {
     String recipesAsset = 'assets/data/recipe_catalog.json',
   }) async {
     final assets = bundle ?? rootBundle;
-    final manifest = jsonDecode(await assets.loadString(manifestAsset))
-        as Map<String, dynamic>;
+    final manifest = jsonDecode(
+      await assets.loadString(manifestAsset),
+    ) as Map<String, dynamic>;
     final version = manifest['catalogVersion'] as String;
     final source = manifest['source'] as String;
     final hash = manifest['sourceHash'] as String;
@@ -32,13 +33,16 @@ class OfflineRecipeSeeder {
 
     final decoded = jsonDecode(await assets.loadString(recipesAsset));
     if (decoded is! List || decoded.isEmpty) {
-      throw const FormatException('Offline recipe catalog must be a non-empty list');
+      throw const FormatException(
+        'Offline recipe catalog must be a non-empty list',
+      );
     }
 
     await database.transaction(() async {
-      final existing = (await database.getAllRecipes())
-          .map((recipe) => AppDatabase.normalizeSearchText(recipe.name))
-          .toSet();
+      final existing = {
+        for (final recipe in await database.getAllRecipes())
+          AppDatabase.normalizeSearchText(recipe.name): recipe,
+      };
       final seen = <String>{};
       for (final value in decoded) {
         final item = Map<String, dynamic>.from(value as Map);
@@ -54,22 +58,46 @@ class OfflineRecipeSeeder {
           throw FormatException('Incomplete offline recipe: $name');
         }
 
-        // A family may already have a recipe with this name. Never change it.
-        if (existing.contains(key)) continue;
-        final recipeId = await database.addRecipe(
-          name: name,
-          description: item['description'] as String,
-          instructions: instructions,
-          prepMinutes: item['prepMinutes'] as int,
-          servings: servings,
-          caloriesPerServing: (item['caloriesPerServing'] as num).toDouble(),
-          proteinPerServing: (item['proteinPerServing'] as num).toDouble(),
-          fatPerServing: (item['fatPerServing'] as num).toDouble(),
-          carbsPerServing: (item['carbsPerServing'] as num).toDouble(),
-          dietTypes: item['dietTypes'] as String,
-          allergens: item['allergens'] as String,
-          isBuiltIn: true,
-        );
+        final previous = existing[key];
+        late final int recipeId;
+        if (previous == null) {
+          recipeId = await database.addRecipe(
+            name: name,
+            description: item['description'] as String,
+            instructions: instructions,
+            prepMinutes: item['prepMinutes'] as int,
+            servings: servings,
+            caloriesPerServing: (item['caloriesPerServing'] as num).toDouble(),
+            proteinPerServing: (item['proteinPerServing'] as num).toDouble(),
+            fatPerServing: (item['fatPerServing'] as num).toDouble(),
+            carbsPerServing: (item['carbsPerServing'] as num).toDouble(),
+            dietTypes: item['dietTypes'] as String,
+            allergens: item['allergens'] as String,
+            isBuiltIn: true,
+          );
+        } else {
+          // A family recipe with this name always wins. Only app-provided
+          // recipes are refreshed when the bundled catalog version changes.
+          if (!previous.isBuiltIn) continue;
+          final updated = await database.updateBuiltInRecipe(
+            id: previous.id,
+            description: item['description'] as String,
+            instructions: instructions,
+            prepMinutes: item['prepMinutes'] as int,
+            servings: servings,
+            caloriesPerServing: (item['caloriesPerServing'] as num).toDouble(),
+            proteinPerServing: (item['proteinPerServing'] as num).toDouble(),
+            fatPerServing: (item['fatPerServing'] as num).toDouble(),
+            carbsPerServing: (item['carbsPerServing'] as num).toDouble(),
+            dietTypes: item['dietTypes'] as String,
+            allergens: item['allergens'] as String,
+          );
+          if (updated != 1) {
+            throw FormatException('Cannot refresh offline recipe: $name');
+          }
+          recipeId = previous.id;
+          await database.deleteRecipeIngredients(recipeId);
+        }
 
         for (final value in ingredients) {
           final ingredient = Map<String, dynamic>.from(value as Map);
@@ -89,7 +117,6 @@ class OfflineRecipeSeeder {
             carbsPer100g: (ingredient['carbsPer100g'] as num).toDouble(),
           );
         }
-        existing.add(key);
       }
       await database.saveCatalogMetadata(
         catalogVersion: version,

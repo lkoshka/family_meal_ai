@@ -77,6 +77,29 @@ void main() {
     );
   });
 
+  test('refreshes a built-in recipe in place when catalog changes', () async {
+    await OfflineRecipeSeeder.seedIfNeeded(database, bundle: bundle);
+    final before = (await database.getAllRecipes()).single;
+
+    final refreshed = _recipe('Новое блюдо')
+      ..['caloriesPerServing'] = 88.0
+      ..['ingredients'] = [
+        {..._ingredient(), 'amount': 150, 'weightGrams': 150},
+      ];
+    bundle
+      ..version = 'v2'
+      ..recipes = jsonEncode([refreshed]);
+
+    await OfflineRecipeSeeder.seedIfNeeded(database, bundle: bundle);
+
+    final after = (await database.getAllRecipes()).single;
+    expect(after.id, before.id);
+    expect(after.caloriesPerServing, 88);
+    final ingredients = await database.getRecipeIngredients(after.id);
+    expect(ingredients, hasLength(1));
+    expect(ingredients.single.amount, 150);
+  });
+
   test('shipped catalog has unique recipes and consistent nutrition', () async {
     final bytes = await File('assets/data/recipe_catalog.json').readAsBytes();
     final manifest = jsonDecode(
@@ -128,8 +151,9 @@ void main() {
       );
       bundle.recipes = await File('assets/data/recipe_catalog.json')
           .readAsString();
+      final shippedCount = (jsonDecode(bundle.recipes) as List<dynamic>).length;
       await OfflineRecipeSeeder.seedIfNeeded(database, bundle: bundle);
-      expect(await database.getRecipeCount(), 54);
+      expect(await database.getRecipeCount(), shippedCount + 1);
       final original = (await database.getAllRecipes()).singleWhere(
         (recipe) => recipe.name == 'Семейный рецепт',
       );
@@ -173,6 +197,7 @@ class _RecipeBundle extends CachingAssetBundle {
     : recipes = jsonEncode(records);
 
   String recipes;
+  String version = 'v1';
   bool failOnRecipes = false;
   int recipeReads = 0;
 
@@ -184,7 +209,7 @@ class _RecipeBundle extends CachingAssetBundle {
   Future<String> loadString(String key, {bool cache = true}) async {
     if (key == 'assets/data/recipe_catalog_manifest.json') {
       return jsonEncode({
-        'catalogVersion': 'v1',
+        'catalogVersion': version,
         'source': 'offline_recipes',
         'sourceHash': 'fixture',
       });

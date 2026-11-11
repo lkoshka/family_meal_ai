@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'ingredient_quantity_formatter.dart';
+
 enum MealTime { breakfast, lunch, dinner, snack }
 
 extension MealTimeTitle on MealTime {
@@ -242,7 +244,8 @@ class MealNutrition {
   final double carbs;
 }
 
-/// Exact name and measured mass only. Never guess quantities for pieces or ml.
+/// Aggregates the exact recipe quantities and presents countable products in
+/// pieces, liquids in millilitres, and the remaining products in grams.
 class WeeklyShoppingCalculator {
   static String normalize(String value) =>
       value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
@@ -277,11 +280,16 @@ class WeeklyShoppingCalculator {
           // An unknown replacement cannot silently change the shopping list.
           final selected = replacement ?? ingredient;
           final multiplier = person.value / ingredient.recipeServings;
-          final amount = grams == null
-              ? ingredient.amount * multiplier
-              : grams * multiplier;
+          final quantity = IngredientQuantityFormatter.format(
+            name: selected.name,
+            amount: ingredient.amount,
+            unit: ingredient.unit,
+            weightGrams: grams,
+            multiplier: multiplier,
+          );
+          final amount = quantity.amount;
           if (!amount.isFinite || amount <= 0) continue;
-          final unit = grams == null ? ingredient.unit : 'г';
+          final unit = quantity.unit;
           final key = '${normalize(selected.name)}|$unit';
           needed.update(key, (value) => value + amount, ifAbsent: () => amount);
           display[key] = selected.name;
@@ -289,11 +297,18 @@ class WeeklyShoppingCalculator {
         for (final addition
             in entry.memberAdditions[person.key] ??
                 const <PersonalMealAddition>[]) {
-          final key = '${normalize(addition.name)}|г';
+          final quantity = IngredientQuantityFormatter.format(
+            name: addition.name,
+            amount: addition.grams,
+            unit: 'г',
+            weightGrams: addition.grams,
+            multiplier: 1,
+          );
+          final key = '${normalize(addition.name)}|${quantity.unit}';
           needed.update(
             key,
-            (value) => value + addition.grams,
-            ifAbsent: () => addition.grams,
+            (value) => value + quantity.amount,
+            ifAbsent: () => quantity.amount,
           );
           display[key] = addition.name;
         }
@@ -318,12 +333,13 @@ class WeeklyShoppingCalculator {
       final boundary = item.key.lastIndexOf('|');
       final normalizedName = item.key.substring(0, boundary);
       final unit = item.key.substring(boundary + 1);
+      final required = unit == 'шт.' ? item.value.ceilToDouble() : item.value;
       final inStock = unit == 'г' ? available[normalizedName] ?? 0.0 : 0.0;
-      final buy = item.value - inStock;
+      final buy = required - inStock;
       lines.add(
         ShoppingLine(
           name: display[item.key]!,
-          required: item.value,
+          required: required,
           available: inStock,
           toBuy: buy > 0 ? buy : 0,
           unit: unit,

@@ -362,11 +362,12 @@ class AppDatabase extends _$AppDatabase {
     required String source,
     required String sourceHash,
   }) async {
-    final metadata = await (select(catalogMetadata)
-          ..where((table) => table.source.equals(source))
-          ..orderBy([(table) => OrderingTerm.desc(table.id)])
-          ..limit(1))
-        .getSingleOrNull();
+    final metadata =
+        await (select(catalogMetadata)
+              ..where((table) => table.source.equals(source))
+              ..orderBy([(table) => OrderingTerm.desc(table.id)])
+              ..limit(1))
+            .getSingleOrNull();
 
     return metadata?.catalogVersion == catalogVersion &&
         metadata?.source == source &&
@@ -501,27 +502,29 @@ class AppDatabase extends _$AppDatabase {
     if (literal.length < 2) {
       return const <FoodProduct>[];
     }
-    final starts = await (select(foodProducts)
-          ..where(
-            (table) =>
-                table.normalizedName.like('$literal%') |
-                table.normalizedNameEn.like('$literal%'),
-          )
-          ..orderBy([(table) => OrderingTerm.asc(table.normalizedName)])
-          ..limit(limit))
-        .get();
+    final starts =
+        await (select(foodProducts)
+              ..where(
+                (table) =>
+                    table.normalizedName.like('$literal%') |
+                    table.normalizedNameEn.like('$literal%'),
+              )
+              ..orderBy([(table) => OrderingTerm.asc(table.normalizedName)])
+              ..limit(limit))
+            .get();
     if (starts.length >= limit) {
       return starts;
     }
-    final contains = await (select(foodProducts)
-          ..where(
-            (table) =>
-                table.normalizedName.like('%$literal%') |
-                table.normalizedNameEn.like('%$literal%'),
-          )
-          ..orderBy([(table) => OrderingTerm.asc(table.normalizedName)])
-          ..limit(limit + starts.length))
-        .get();
+    final contains =
+        await (select(foodProducts)
+              ..where(
+                (table) =>
+                    table.normalizedName.like('%$literal%') |
+                    table.normalizedNameEn.like('%$literal%'),
+              )
+              ..orderBy([(table) => OrderingTerm.asc(table.normalizedName)])
+              ..limit(limit + starts.length))
+            .get();
     final seen = starts.map((product) => product.id).toSet();
     return [
       ...starts,
@@ -893,6 +896,40 @@ class AppDatabase extends _$AppDatabase {
         allergens: Value(allergens),
       ),
     );
+  }
+
+  /// Refreshes an app-provided recipe without changing its id. User-created
+  /// recipes are protected by the isBuiltIn predicate.
+  Future<int> updateBuiltInRecipe({
+    required int id,
+    required String description,
+    required String instructions,
+    required int prepMinutes,
+    required int servings,
+    required double caloriesPerServing,
+    required double proteinPerServing,
+    required double fatPerServing,
+    required double carbsPerServing,
+    required String dietTypes,
+    required String allergens,
+  }) {
+    return (update(
+          recipes,
+        )..where((table) => table.id.equals(id) & table.isBuiltIn.equals(true)))
+        .write(
+          RecipesCompanion(
+            description: Value(description),
+            instructions: Value(instructions),
+            prepMinutes: Value(prepMinutes),
+            servings: Value(servings),
+            caloriesPerServing: Value(caloriesPerServing),
+            proteinPerServing: Value(proteinPerServing),
+            fatPerServing: Value(fatPerServing),
+            carbsPerServing: Value(carbsPerServing),
+            dietTypes: Value(dietTypes),
+            allergens: Value(allergens),
+          ),
+        );
   }
 
   Future<List<Recipe>> getAllRecipes() {

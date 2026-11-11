@@ -15,6 +15,26 @@ void main() {
     expect(value.text, '5 шт.');
   });
 
+  test('shows a personal egg amount as a whole item count', () {
+    final lower = IngredientQuantityFormatter.format(
+      name: 'Яйцо',
+      amount: 120,
+      unit: 'г',
+      weightGrams: 120,
+      multiplier: 1,
+    );
+    final upper = IngredientQuantityFormatter.format(
+      name: 'Яйцо',
+      amount: 130,
+      unit: 'г',
+      weightGrams: 130,
+      multiplier: 1,
+    );
+
+    expect(lower.text, '2 шт.');
+    expect(upper.text, '3 шт.');
+  });
+
   test('shows milk in millilitres', () {
     final value = IngredientQuantityFormatter.format(
       name: 'Молоко',

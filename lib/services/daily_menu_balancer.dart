@@ -64,9 +64,45 @@ class DailyMenuBalancer {
 
   static double maximumPortions(MealTime meal) => switch (meal) {
     MealTime.breakfast => 1.0,
-    MealTime.lunch || MealTime.dinner => 2.0,
+    // A portion scales every recipe ingredient, including the main protein.
+    // Keep a standard plate within a realistic range and let the caller close
+    // a remaining calorie gap with a better recipe or a separate addition.
+    MealTime.lunch || MealTime.dinner => 1.25,
     MealTime.snack => 1.0,
   };
+
+  static double maximumPortionsForSchedule(
+    MealTime meal, {
+    required int enabledMeals,
+  }) {
+    if (enabledMeals <= 2 &&
+        (meal == MealTime.lunch || meal == MealTime.dinner)) {
+      return 2.0;
+    }
+    return maximumPortions(meal);
+  }
+
+  static double maximumPortionsForProteinWeight({
+    required double scheduleMaximum,
+    required double proteinGramsPerPortion,
+    double maximumProteinGrams = 250,
+  }) {
+    if (!scheduleMaximum.isFinite || scheduleMaximum < _minimum) {
+      throw ArgumentError.value(scheduleMaximum, 'scheduleMaximum');
+    }
+    if (!proteinGramsPerPortion.isFinite || proteinGramsPerPortion <= 0) {
+      throw ArgumentError.value(
+        proteinGramsPerPortion,
+        'proteinGramsPerPortion',
+      );
+    }
+    if (!maximumProteinGrams.isFinite || maximumProteinGrams <= 0) {
+      throw ArgumentError.value(maximumProteinGrams, 'maximumProteinGrams');
+    }
+    final weightMaximum = maximumProteinGrams / proteinGramsPerPortion;
+    final stepped = (weightMaximum / _step).floor() * _step;
+    return stepped.clamp(_minimum, scheduleMaximum).toDouble();
+  }
 
   static double mealWeight(MealTime meal) => switch (meal) {
     MealTime.breakfast => 0.25,
@@ -78,6 +114,7 @@ class DailyMenuBalancer {
   static DailyMealBalanceResult balance({
     required double targetCalories,
     required Iterable<DailyMealBalanceInput> meals,
+    Map<MealTime, double> maximumPortionsByMeal = const {},
   }) {
     if (!targetCalories.isFinite || targetCalories <= 0) {
       throw ArgumentError.value(
@@ -101,6 +138,18 @@ class DailyMenuBalancer {
         )) {
       throw ArgumentError.value(meals, 'meals', 'must be unique and positive');
     }
+    if (maximumPortionsByMeal.values.any(
+      (value) => !value.isFinite || value < _minimum,
+    )) {
+      throw ArgumentError.value(
+        maximumPortionsByMeal,
+        'maximumPortionsByMeal',
+        'must contain finite values of at least one half',
+      );
+    }
+
+    double maximumFor(MealTime meal) =>
+        maximumPortionsByMeal[meal] ?? maximumPortions(meal);
 
     final totalWeight = items.fold<double>(
       0,
@@ -111,7 +160,7 @@ class DailyMenuBalancer {
       final desired = targetCalories * mealWeight(item.meal) / totalWeight;
       initial[item.meal] = _roundAndClamp(
         desired / item.caloriesPerPortion,
-        item.meal,
+        maximumFor(item.meal),
       );
     }
 
@@ -148,11 +197,7 @@ class DailyMenuBalancer {
         return;
       }
       final meal = items[index].meal;
-      for (
-        var value = _minimum;
-        value <= maximumPortions(meal);
-        value += _step
-      ) {
+      for (var value = _minimum; value <= maximumFor(meal); value += _step) {
         candidate[meal] = value;
         search(index + 1);
       }
@@ -229,9 +274,9 @@ class DailyMenuBalancer {
     );
   }
 
-  static double _roundAndClamp(double value, MealTime meal) {
+  static double _roundAndClamp(double value, double maximum) {
     final rounded = (value / _step).round() * _step;
-    return rounded.clamp(_minimum, maximumPortions(meal)).toDouble();
+    return rounded.clamp(_minimum, maximum).toDouble();
   }
 
   static double _total(

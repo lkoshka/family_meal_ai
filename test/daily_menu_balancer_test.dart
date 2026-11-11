@@ -17,10 +17,10 @@ void main() {
       ],
     );
 
-    expect(result.portions[MealTime.breakfast], 0.75);
-    expect(result.portions[MealTime.lunch], 1.5);
+    expect(result.portions[MealTime.breakfast], 1);
+    expect(result.portions[MealTime.lunch], 1);
     expect(result.portions[MealTime.dinner], 1);
-    expect(result.portions[MealTime.snack], 0.75);
+    expect(result.portions[MealTime.snack], 1);
     expect(result.totalCalories, 1800);
     expect(result.difference, 0);
   });
@@ -119,7 +119,7 @@ void main() {
     expect(decision.balances[7]!.difference.abs(), lessThan(100));
   });
 
-  test('never assigns more than one standard plate to one person', () {
+  test('keeps main meals within one and a quarter standard plates', () {
     final result = DailyMenuBalancer.balance(
       targetCalories: 3000,
       meals: const [
@@ -134,9 +134,48 @@ void main() {
     );
 
     expect(result.portions[MealTime.breakfast], 1);
+    expect(result.portions[MealTime.lunch], 1.25);
+    expect(result.portions[MealTime.dinner], 1.25);
+    expect(result.portions[MealTime.snack], 1);
+  });
+
+  test('allows larger individual main meals when only two meals are eaten', () {
+    final result = DailyMenuBalancer.balance(
+      targetCalories: 1600,
+      meals: const [
+        DailyMealBalanceInput(meal: MealTime.lunch, caloriesPerPortion: 400),
+        DailyMealBalanceInput(meal: MealTime.dinner, caloriesPerPortion: 400),
+      ],
+      maximumPortionsByMeal: const {MealTime.lunch: 2, MealTime.dinner: 2},
+    );
+
     expect(result.portions[MealTime.lunch], 2);
     expect(result.portions[MealTime.dinner], 2);
-    expect(result.portions[MealTime.snack], 1);
+    expect(result.totalCalories, 1600);
+  });
+
+  test('schedule cap limits whole-recipe growth for two-meal members', () {
+    expect(
+      DailyMenuBalancer.maximumPortionsForSchedule(
+        MealTime.lunch,
+        enabledMeals: 2,
+      ),
+      2.0,
+    );
+    expect(
+      DailyMenuBalancer.maximumPortionsForSchedule(
+        MealTime.dinner,
+        enabledMeals: 4,
+      ),
+      1.25,
+    );
+    expect(
+      DailyMenuBalancer.maximumPortionsForSchedule(
+        MealTime.breakfast,
+        enabledMeals: 2,
+      ),
+      1,
+    );
   });
 
   test(
@@ -167,4 +206,50 @@ void main() {
       expect(decision, isNull);
     },
   );
+
+  test('two-meal schedule can close a realistic calorie deficit', () {
+    final maximum = DailyMenuBalancer.maximumPortionsForSchedule(
+      MealTime.lunch,
+      enabledMeals: 2,
+    );
+    final result = DailyMenuBalancer.balance(
+      targetCalories: 1708,
+      meals: const [
+        DailyMealBalanceInput(meal: MealTime.lunch, caloriesPerPortion: 408),
+        DailyMealBalanceInput(meal: MealTime.dinner, caloriesPerPortion: 378),
+      ],
+      maximumPortionsByMeal: {
+        MealTime.lunch: maximum,
+        MealTime.dinner: maximum,
+      },
+    );
+
+    expect(result.portions[MealTime.lunch], 2.0);
+    expect(result.portions[MealTime.dinner], 2.0);
+    expect(result.difference, -136);
+  });
+
+  test('caps portions by the actual meat or fish weight', () {
+    expect(
+      DailyMenuBalancer.maximumPortionsForProteinWeight(
+        scheduleMaximum: 2,
+        proteinGramsPerPortion: 187.5,
+      ),
+      1.25,
+    );
+    expect(
+      DailyMenuBalancer.maximumPortionsForProteinWeight(
+        scheduleMaximum: 2,
+        proteinGramsPerPortion: 150,
+      ),
+      1.5,
+    );
+    expect(
+      DailyMenuBalancer.maximumPortionsForProteinWeight(
+        scheduleMaximum: 1.25,
+        proteinGramsPerPortion: 100,
+      ),
+      1.25,
+    );
+  });
 }
