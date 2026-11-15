@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../database/app_database.dart';
+import '../theme/app_theme.dart';
 import 'family_summary_screen.dart';
 import 'member_profile_screen.dart';
 import 'pantry_screen.dart';
@@ -220,62 +221,72 @@ class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.familyName)),
+      appBar: AppBar(title: const Text('Профили семьи')),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+        child: ResponsivePage(
+          child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('👨‍👩‍👧‍👦', style: TextStyle(fontSize: 48)),
-
-              const SizedBox(height: 12),
-
-              SizedBox(
+              Container(
                 width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            PantryScreen(familyId: widget.familyId),
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.coralSoft, AppColors.honeySoft],
+                  ),
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 66,
+                      height: 66,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(22),
                       ),
-                    );
-                  },
-                  icon: const Icon(Icons.home_outlined),
-                  label: const Text('Продукты дома'),
+                      child: const Icon(Icons.groups_2_rounded,
+                          color: AppColors.coralDark, size: 36),
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(widget.familyName,
+                              style: Theme.of(context).textTheme.headlineMedium),
+                          const SizedBox(height: 5),
+                          Text(
+                            '$_completedProfilesCount из ${_members.length} профилей готовы',
+                            style: const TextStyle(color: AppColors.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton.filledTonal(
+                      tooltip: 'Продукты дома',
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PantryScreen(familyId: widget.familyId),
+                        ),
+                      ),
+                      icon: const Icon(Icons.kitchen_outlined),
+                    ),
+                  ],
                 ),
               ),
-
-              const SizedBox(height: 20),
-
+              const SizedBox(height: 26),
               const Text(
-                'Кто входит в семью?',
+                'Члены семьи',
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
               ),
-
               const SizedBox(height: 8),
-
               const Text(
-                'Добавьте от 2 до 8 членов семьи и заполните анкету каждого.',
+                'Нажмите на профиль, чтобы изменить цели, предпочтения и ограничения.',
                 style: TextStyle(fontSize: 16),
               ),
-
-              if (_members.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  'Заполнено анкет: $_completedProfilesCount из ${_members.length}',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: _completedProfilesCount == _members.length
-                        ? Colors.green
-                        : null,
-                  ),
-                ),
-              ],
-
               const SizedBox(height: 20),
 
               _isLoading
@@ -298,13 +309,30 @@ class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
                         final complete = _isProfileComplete(member);
 
                         return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
+                          margin: const EdgeInsets.only(bottom: 12),
                           child: ListTile(
-                            leading: CircleAvatar(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 10,
+                            ),
+                            leading: Container(
+                              width: 50,
+                              height: 50,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: index.isEven
+                                    ? AppColors.coralSoft
+                                    : AppColors.sageSoft,
+                                borderRadius: BorderRadius.circular(17),
+                              ),
                               child: Text(
                                 member.name.isEmpty
                                     ? '?'
                                     : member.name[0].toUpperCase(),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 20,
+                                ),
                               ),
                             ),
                             title: Text(
@@ -326,7 +354,7 @@ class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
                                   complete
                                       ? Icons.check_circle
                                       : Icons.pending_outlined,
-                                  color: complete ? Colors.green : null,
+                                  color: complete ? AppColors.sage : null,
                                 ),
                                 const SizedBox(width: 4),
                                 IconButton(
@@ -369,6 +397,7 @@ class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

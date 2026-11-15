@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../database/app_database.dart';
+import '../services/recipe_image.dart';
 import '../services/recipe_nutrition_calculator.dart';
 
 class RecipeDetailScreen extends StatefulWidget {
@@ -40,6 +41,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final recipe = widget.recipe;
+    final image = RecipeImage.assetForName(recipe.name);
 
     final calculatedNutrition = RecipeNutritionCalculator.calculatePerServing(
       _ingredients,
@@ -58,6 +60,19 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: image == null
+                      ? const ColoredBox(
+                          color: Color(0xFFF5E9DF),
+                          child: Icon(Icons.restaurant_rounded, size: 72),
+                        )
+                      : Image.asset(image, fit: BoxFit.cover),
+                ),
+              ),
+              const SizedBox(height: 24),
               Text(
                 recipe.name,
                 style: const TextStyle(

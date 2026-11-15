@@ -10,8 +10,10 @@ import '../services/family_meal_compatibility_service.dart';
 import '../services/ingredient_quantity_formatter.dart';
 import '../services/nutrition_calculator.dart';
 import '../services/pantry_nutrition.dart';
+import '../services/recipe_image.dart';
 import '../services/weekly_auto_planner.dart';
 import '../services/weekly_meal_plan.dart';
+import '../theme/app_theme.dart';
 
 class WeeklyPlanScreen extends StatefulWidget {
   const WeeklyPlanScreen({super.key, required this.familyId});
@@ -1545,14 +1547,21 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     final entry = _entry(day, meal);
     final recipe = entry == null ? null : _recipes[entry.recipeId];
     if (entry == null || recipe == null) {
-      return ListTile(
-        title: Text(meal.title),
-        subtitle: const Text('Не выбрано'),
-        trailing: const Icon(Icons.add),
-        onTap: () => _choose(day, meal),
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+        child: ListTile(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          tileColor: _mealColor(meal),
+          leading: Icon(_mealIcon(meal), color: AppColors.coralDark),
+          title: Text(meal.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: const Text('Выбрать блюдо'),
+          trailing: const Icon(Icons.add_circle_outline_rounded),
+          onTap: () => _choose(day, meal),
+        ),
       );
     }
     final result = _compatibility(recipe);
+    final recipeImage = RecipeImage.assetForName(recipe.name);
     final adaptationMessages = _adaptationMessages(entry, result);
     final personalCookingSteps = _personalCookingSteps(entry, result);
     final nutrition = WeeklyShoppingCalculator.nutrition(
@@ -1560,9 +1569,29 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       ingredients: _forRecipe(recipe.id),
       replacements: _ingredientNutrition,
     );
-    return ExpansionTile(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+      child: Container(
+        decoration: BoxDecoration(
+          color: _mealColor(meal),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: ExpansionTile(
       key: ValueKey('$day-${meal.name}-${recipe.id}'),
-      title: Text('${meal.title}: ${recipe.name}'),
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(
+          width: 52,
+          height: 52,
+          child: recipeImage == null
+              ? ColoredBox(
+                  color: Colors.white.withValues(alpha: .78),
+                  child: Icon(_mealIcon(meal), color: AppColors.coralDark),
+                )
+              : Image.asset(recipeImage, fit: BoxFit.cover),
+        ),
+      ),
+      title: Text(recipe.name, style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Text(
         adaptationMessages.isNotEmpty
             ? adaptationMessages.join(' · ')
@@ -1702,8 +1731,24 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           ],
         ),
       ],
+        ),
+      ),
     );
   }
+
+  IconData _mealIcon(MealTime meal) => switch (meal) {
+    MealTime.breakfast => Icons.free_breakfast_rounded,
+    MealTime.lunch => Icons.lunch_dining_rounded,
+    MealTime.dinner => Icons.dinner_dining_rounded,
+    MealTime.snack => Icons.apple_rounded,
+  };
+
+  Color _mealColor(MealTime meal) => switch (meal) {
+    MealTime.breakfast => const Color(0xFFFFF3CF),
+    MealTime.lunch => const Color(0xFFE8F2E6),
+    MealTime.dinner => const Color(0xFFFFE7DE),
+    MealTime.snack => const Color(0xFFE9EEFA),
+  };
 
   Widget _recipeGuide({
     required WeeklyMealEntry entry,
@@ -2230,6 +2275,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       replacementIngredients: _ingredientNutrition,
     );
     return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
       children: [
         Align(
           alignment: Alignment.centerLeft,
@@ -2252,20 +2298,56 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         ),
         if (rows.isEmpty)
           const ListTile(title: Text('Выберите рецепты на неделю')),
-        for (final row in rows)
-          ListTile(
-            title: Text(row.name),
-            subtitle: Text(
-              'На неделю ${_quantity(row.required)} ${row.unit}'
-              '${row.available > 0 ? ', дома ${_quantity(row.available)} г' : ''}'
-              '${row.stockVerified ? '' : ' · запас проверьте вручную'}',
-            ),
-            trailing: Text(
-              row.toBuy == 0
-                  ? 'Есть дома'
-                  : '${_quantity(row.toBuy)} ${row.unit}',
+        for (final row in rows) ...[
+          Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 7,
+              ),
+              leading: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: row.toBuy == 0
+                      ? AppColors.sageSoft
+                      : AppColors.honeySoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  row.toBuy == 0
+                      ? Icons.check_rounded
+                      : Icons.shopping_basket_outlined,
+                  color: row.toBuy == 0
+                      ? AppColors.sage
+                      : const Color(0xFF9A6811),
+                ),
+              ),
+              title: Text(
+                row.name,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                'На неделю ${_quantity(row.required)} ${row.unit}'
+                '${row.available > 0 ? ', дома ${_quantity(row.available)} г' : ''}'
+                '${row.stockVerified ? '' : ' · запас проверьте вручную'}',
+              ),
+              trailing: Text(
+                row.toBuy == 0
+                    ? 'Есть'
+                    : '${_quantity(row.toBuy)}\n${row.unit}',
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  color: row.toBuy == 0
+                      ? AppColors.sage
+                      : AppColors.coralDark,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ),
+          const SizedBox(height: 9),
+        ],
       ],
     );
   }
@@ -2277,12 +2359,38 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('План на неделю'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Меню'),
-              Tab(text: 'Покупки'),
-            ],
+          title: const Text('Семейное меню'),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(48),
+            child: Container(
+              color: Colors.white,
+              child: const TabBar(
+                tabs: [
+                  Tab(
+                    height: 48,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.restaurant_menu_rounded),
+                        SizedBox(width: 7),
+                        Text('Меню'),
+                      ],
+                    ),
+                  ),
+                  Tab(
+                    height: 48,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.shopping_bag_outlined),
+                        SizedBox(width: 7),
+                        Text('Покупки'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
         body: _loading
@@ -2291,90 +2399,170 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
             ? Center(child: Text('Ошибка загрузки: $_error'))
             : TabBarView(
                 children: [
-                  Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          IconButton(
-                            tooltip: 'Предыдущая неделя',
-                            onPressed: () => _changeWeek(-1),
-                            icon: const Icon(Icons.chevron_left),
+                  ResponsivePage(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
                           ),
-                          Text(
-                            '${_monday.day}.${_monday.month}–${end.day}.${end.month}.${end.year}',
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.line),
                           ),
-                          IconButton(
-                            tooltip: 'Следующая неделя',
-                            onPressed: () => _changeWeek(1),
-                            icon: const Icon(Icons.chevron_right),
-                          ),
-                        ],
-                      ),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        children: [
-                          TextButton.icon(
-                            onPressed: _configureMeals,
-                            icon: const Icon(Icons.tune),
-                            label: const Text('Кто какие приёмы пищи ест'),
-                          ),
-                          TextButton.icon(
-                            onPressed: _fillWeek,
-                            icon: const Icon(Icons.auto_awesome),
-                            label: const Text('Обновить и заполнить меню'),
-                          ),
-                          TextButton.icon(
-                            onPressed: _copyMenu,
-                            icon: const Icon(Icons.copy),
-                            label: const Text('Копировать меню'),
-                          ),
-                        ],
-                      ),
-                      Expanded(
-                        child: ListView.builder(
-                          itemCount: 7,
-                          itemBuilder: (context, day) {
-                            final date = _monday.add(Duration(days: day));
-                            return Card(
-                              child: Column(
-                                children: [
-                                  ListTile(
-                                    title: Text(
-                                      '${_weekday(day)}, ${date.day}.${date.month}',
-                                    ),
-                                  ),
-                                  _dayBalance(day),
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(
-                                        left: 8,
-                                        bottom: 6,
+                          child: Row(
+                            children: [
+                              IconButton(
+                                tooltip: 'Предыдущая неделя',
+                                onPressed: () => _changeWeek(-1),
+                                icon: const Icon(Icons.chevron_left_rounded),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    const Text(
+                                      'Неделя',
+                                      style: TextStyle(
+                                        color: AppColors.muted,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
                                       ),
-                                      child: TextButton.icon(
-                                        onPressed: () =>
-                                            _balanceDayWithRecipeReplacement(
-                                              day,
+                                    ),
+                                    Text(
+                                      '${_monday.day}.${_monday.month}–${end.day}.${end.month}.${end.year}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Следующая неделя',
+                                onPressed: () => _changeWeek(1),
+                                icon: const Icon(Icons.chevron_right_rounded),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              FilledButton.tonalIcon(
+                                onPressed: _fillWeek,
+                                icon: const Icon(Icons.auto_awesome_rounded),
+                                label: const Text('Заполнить неделю'),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                onPressed: _configureMeals,
+                                icon: const Icon(Icons.tune_rounded),
+                                label: const Text('Приёмы пищи'),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                onPressed: _copyMenu,
+                                icon: const Icon(Icons.copy_rounded),
+                                label: const Text('Копировать'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Expanded(
+                          child: ListView.builder(
+                            padding: const EdgeInsets.only(bottom: 28),
+                            itemCount: 7,
+                            itemBuilder: (context, day) {
+                              final date = _monday.add(Duration(days: day));
+                              final isToday = DateUtils.isSameDay(
+                                date,
+                                DateTime.now(),
+                              );
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Card(
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    children: [
+                                      Container(
+                                        color: isToday
+                                            ? AppColors.coralSoft
+                                            : AppColors.sageSoft,
+                                        child: ListTile(
+                                          leading: CircleAvatar(
+                                            backgroundColor: Colors.white,
+                                            foregroundColor: AppColors.ink,
+                                            child: Text(
+                                              '${date.day}',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                              ),
                                             ),
-                                        icon: const Icon(Icons.balance),
-                                        label: const Text(
-                                          'Сбалансировать день',
+                                          ),
+                                          title: Text(
+                                            _weekday(day),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                          subtitle: Text(
+                                            '${date.day}.${date.month}.${date.year}',
+                                          ),
                                         ),
                                       ),
-                                    ),
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          8,
+                                          10,
+                                          8,
+                                          0,
+                                        ),
+                                        child: _dayBalance(day),
+                                      ),
+                                      Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            left: 8,
+                                            bottom: 6,
+                                          ),
+                                          child: TextButton.icon(
+                                            onPressed: () =>
+                                                _balanceDayWithRecipeReplacement(
+                                                  day,
+                                                ),
+                                            icon: const Icon(
+                                              Icons.balance_rounded,
+                                            ),
+                                            label: const Text(
+                                              'Сбалансировать день',
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      for (final meal in MealTime.values)
+                                        _mealTile(day, meal),
+                                      const SizedBox(height: 8),
+                                    ],
                                   ),
-                                  for (final meal in MealTime.values)
-                                    _mealTile(day, meal),
-                                ],
-                              ),
-                            );
-                          },
+                                ),
+                              );
+                            },
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  _shopping(),
+                  ResponsivePage(
+                    padding: EdgeInsets.zero,
+                    child: _shopping(),
+                  ),
                 ],
               ),
       ),
