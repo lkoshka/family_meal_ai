@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart';
 import '../theme/app_theme.dart';
@@ -84,10 +84,10 @@ class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
             controller: controller,
             autofocus: true,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Имя',
-              hintText: 'Например, Анна',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: dialogContext.tr('Имя'),
+              hintText: dialogContext.tr('Например, Анна'),
+              border: const OutlineInputBorder(),
             ),
           ),
           actions: [
@@ -225,179 +225,193 @@ class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
       body: SafeArea(
         child: ResponsivePage(
           child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.coralSoft, AppColors.honeySoft],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [AppColors.coralSoft, AppColors.honeySoft],
+                    ),
+                    borderRadius: BorderRadius.circular(28),
                   ),
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 66,
-                      height: 66,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: const Icon(Icons.groups_2_rounded,
-                          color: AppColors.coralDark, size: 36),
-                    ),
-                    const SizedBox(width: 18),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(widget.familyName,
-                              style: Theme.of(context).textTheme.headlineMedium),
-                          const SizedBox(height: 5),
-                          Text(
-                            '$_completedProfilesCount из ${_members.length} профилей готовы',
-                            style: const TextStyle(color: AppColors.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton.filledTonal(
-                      tooltip: 'Продукты дома',
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PantryScreen(familyId: widget.familyId),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 66,
+                        height: 66,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: const Icon(
+                          Icons.groups_2_rounded,
+                          color: AppColors.coralDark,
+                          size: 36,
                         ),
                       ),
-                      icon: const Icon(Icons.kitchen_outlined),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 26),
-              const Text(
-                'Члены семьи',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Нажмите на профиль, чтобы изменить цели, предпочтения и ограничения.',
-                style: TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 20),
-
-              _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _members.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Пока никого нет.\n'
-                        'Добавьте первого члена семьи.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 17),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.familyName,
+                              style: Theme.of(context).textTheme.headlineMedium,
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              '$_completedProfilesCount из ${_members.length} профилей готовы',
+                              style: const TextStyle(color: AppColors.muted),
+                            ),
+                          ],
+                        ),
                       ),
-                    )
-                  : ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _members.length,
-                      itemBuilder: (context, index) {
-                        final member = _members[index];
-                        final complete = _isProfileComplete(member);
-
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 10,
-                            ),
-                            leading: Container(
-                              width: 50,
-                              height: 50,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: index.isEven
-                                    ? AppColors.coralSoft
-                                    : AppColors.sageSoft,
-                                borderRadius: BorderRadius.circular(17),
-                              ),
-                              child: Text(
-                                member.name.isEmpty
-                                    ? '?'
-                                    : member.name[0].toUpperCase(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 20,
-                                ),
-                              ),
-                            ),
-                            title: Text(
-                              member.name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            subtitle: Text(
-                              complete
-                                  ? 'Анкета заполнена'
-                                  : 'Нужно заполнить анкету',
-                            ),
-                            onTap: () => _openMember(member),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  complete
-                                      ? Icons.check_circle
-                                      : Icons.pending_outlined,
-                                  color: complete ? AppColors.sage : null,
-                                ),
-                                const SizedBox(width: 4),
-                                IconButton(
-                                  tooltip: 'Удалить',
-                                  icon: const Icon(Icons.delete_outline),
-                                  onPressed: () => _confirmRemoveMember(member),
-                                ),
-                              ],
-                            ),
+                      IconButton.filledTonal(
+                        tooltip: context.tr('Продукты дома'),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                PantryScreen(familyId: widget.familyId),
                           ),
-                        );
-                      },
+                        ),
+                        icon: const Icon(Icons.kitchen_outlined),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 26),
+                const Text(
+                  'Члены семьи',
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Нажмите на профиль, чтобы изменить цели, предпочтения и ограничения.',
+                  style: TextStyle(fontSize: 16),
+                ),
+                const SizedBox(height: 20),
+
+                _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _members.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'Пока никого нет.\n'
+                          'Добавьте первого члена семьи.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 17),
+                        ),
+                      )
+                    : ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _members.length,
+                        itemBuilder: (context, index) {
+                          final member = _members[index];
+                          final complete = _isProfileComplete(member);
+
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 10,
+                              ),
+                              leading: Container(
+                                width: 50,
+                                height: 50,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: index.isEven
+                                      ? AppColors.coralSoft
+                                      : AppColors.sageSoft,
+                                  borderRadius: BorderRadius.circular(17),
+                                ),
+                                child: Text(
+                                  member.name.isEmpty
+                                      ? '?'
+                                      : member.name[0].toUpperCase(),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 20,
+                                  ),
+                                ),
+                              ),
+                              title: Text(
+                                member.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                complete
+                                    ? 'Анкета заполнена'
+                                    : 'Нужно заполнить анкету',
+                              ),
+                              onTap: () => _openMember(member),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    complete
+                                        ? Icons.check_circle
+                                        : Icons.pending_outlined,
+                                    color: complete ? AppColors.sage : null,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    tooltip: context.tr(
+                                      'Редактировать профиль',
+                                    ),
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: () => _openMember(member),
+                                  ),
+                                  IconButton(
+                                    tooltip: context.tr('Удалить'),
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: () =>
+                                        _confirmRemoveMember(member),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _members.length >= 8 ? null : _addMember,
+                    icon: const Icon(Icons.person_add),
+                    label: Text(
+                      _members.length >= 8
+                          ? 'Достигнут максимум — 8 человек'
+                          : 'Добавить члена семьи',
+                      style: const TextStyle(fontSize: 17),
                     ),
-
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _members.length >= 8 ? null : _addMember,
-                  icon: const Icon(Icons.person_add),
-                  label: Text(
-                    _members.length >= 8
-                        ? 'Достигнут максимум — 8 человек'
-                        : 'Добавить члена семьи',
-                    style: const TextStyle(fontSize: 17),
                   ),
                 ),
-              ),
 
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _members.length >= 2 ? _continue : null,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 14),
-                    child: Text('Продолжить', style: TextStyle(fontSize: 18)),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _members.length >= 2 ? _continue : null,
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: Text('Продолжить', style: TextStyle(fontSize: 18)),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );

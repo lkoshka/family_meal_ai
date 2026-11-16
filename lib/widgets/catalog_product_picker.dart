@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart';
 
@@ -11,11 +11,13 @@ class CatalogProductPicker extends StatefulWidget {
     required this.database,
     required this.catalogReady,
     required this.controller,
+    this.onProductSelected,
   });
 
   final AppDatabase database;
   final Future<void> catalogReady;
   final TextEditingController controller;
+  final ValueChanged<FoodProduct?>? onProductSelected;
 
   @override
   State<CatalogProductPicker> createState() => _CatalogProductPickerState();
@@ -28,6 +30,7 @@ class _CatalogProductPickerState extends State<CatalogProductPicker> {
   bool _loading = false;
   String? _error;
   List<FoodProduct> _matches = const [];
+  String? _selectedDisplayText;
 
   @override
   void initState() {
@@ -58,6 +61,10 @@ class _CatalogProductPickerState extends State<CatalogProductPicker> {
     _debounce?.cancel();
     final token = ++_searchToken;
     final query = widget.controller.text.trim();
+    if (_selectedDisplayText != null && query != _selectedDisplayText) {
+      _selectedDisplayText = null;
+      widget.onProductSelected?.call(null);
+    }
     if (!_ready || query.length < 2) {
       if (mounted) {
         setState(() {
@@ -70,7 +77,11 @@ class _CatalogProductPickerState extends State<CatalogProductPicker> {
     setState(() => _loading = true);
     _debounce = Timer(const Duration(milliseconds: 250), () async {
       try {
-        final found = await widget.database.searchFoodProducts(query);
+        final canonicalQuery = AppTranslations.instance.canonicalFoodQuery(
+          query,
+          Localizations.localeOf(context),
+        );
+        final found = await widget.database.searchFoodProducts(canonicalQuery);
         if (!mounted || token != _searchToken) {
           return;
         }
@@ -107,10 +118,10 @@ class _CatalogProductPickerState extends State<CatalogProductPicker> {
         TextField(
           controller: widget.controller,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Продукт',
-            hintText: 'Например: яйца или яблоко',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: context.tr('Продукт'),
+            hintText: context.tr('Например: яйца или яблоко'),
+            border: const OutlineInputBorder(),
           ),
         ),
         if (!_ready && _error == null) ...[
@@ -133,10 +144,15 @@ class _CatalogProductPickerState extends State<CatalogProductPicker> {
               itemCount: _matches.length,
               itemBuilder: (context, index) {
                 final product = _matches[index];
+                final displayName = AppTranslations.instance.localizedFoodName(
+                  name: product.name,
+                  nameEn: product.nameEn,
+                  locale: Localizations.localeOf(context),
+                );
                 return ListTile(
                   dense: true,
                   title: Text(
-                    product.name,
+                    displayName,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -145,7 +161,9 @@ class _CatalogProductPickerState extends State<CatalogProductPicker> {
                     '${product.caloriesPer100g.toStringAsFixed(0)} ккал/100 г',
                   ),
                   onTap: () {
-                    widget.controller.text = product.name;
+                    _selectedDisplayText = displayName;
+                    widget.onProductSelected?.call(product);
+                    widget.controller.text = displayName;
                     widget.controller.selection = TextSelection.collapsed(
                       offset: widget.controller.text.length,
                     );

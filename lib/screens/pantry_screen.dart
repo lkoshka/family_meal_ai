@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart';
 import '../services/food_product_seeder.dart';
@@ -65,6 +65,7 @@ class _PantryScreenState extends State<PantryScreen> {
     final nameController = TextEditingController();
     final amountController = TextEditingController();
     final catalogReady = _catalogFuture ??= _loadCatalog();
+    FoodProduct? selectedCatalogProduct;
 
     String unit = 'шт.';
 
@@ -85,6 +86,9 @@ class _PantryScreenState extends State<PantryScreen> {
                         database: _database,
                         catalogReady: catalogReady,
                         controller: nameController,
+                        onProductSelected: (product) {
+                          selectedCatalogProduct = product;
+                        },
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -92,13 +96,14 @@ class _PantryScreenState extends State<PantryScreen> {
                           Expanded(
                             child: TextField(
                               controller: amountController,
-                              keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              decoration: const InputDecoration(
-                                labelText: 'Количество',
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: InputDecoration(
+                                labelText: dialogContext.tr('Количество'),
                                 hintText: '10',
-                                border: OutlineInputBorder(),
+                                border: const OutlineInputBorder(),
                               ),
                             ),
                           ),
@@ -106,9 +111,9 @@ class _PantryScreenState extends State<PantryScreen> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               initialValue: unit,
-                              decoration: const InputDecoration(
-                                labelText: 'Единица',
-                                border: OutlineInputBorder(),
+                              decoration: InputDecoration(
+                                labelText: dialogContext.tr('Единица'),
+                                border: const OutlineInputBorder(),
                               ),
                               items: const [
                                 DropdownMenuItem(
@@ -116,8 +121,14 @@ class _PantryScreenState extends State<PantryScreen> {
                                   child: Text('шт.'),
                                 ),
                                 DropdownMenuItem(value: 'г', child: Text('г')),
-                                DropdownMenuItem(value: 'кг', child: Text('кг')),
-                                DropdownMenuItem(value: 'мл', child: Text('мл')),
+                                DropdownMenuItem(
+                                  value: 'кг',
+                                  child: Text('кг'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'мл',
+                                  child: Text('мл'),
+                                ),
                                 DropdownMenuItem(value: 'л', child: Text('л')),
                                 DropdownMenuItem(
                                   value: 'уп.',
@@ -156,7 +167,9 @@ class _PantryScreenState extends State<PantryScreen> {
                 ),
                 FilledButton(
                   onPressed: () async {
-                    final name = nameController.text.trim();
+                    final name =
+                        selectedCatalogProduct?.name ??
+                        nameController.text.trim();
                     final amount = amountController.text.trim();
 
                     if (name.isEmpty || amount.isEmpty) {
@@ -302,6 +315,13 @@ class _PantryScreenState extends State<PantryScreen> {
             itemBuilder: (context, index) {
               final product = _products[index];
               final catalogProduct = _catalogProducts[product.id];
+              final displayName = catalogProduct == null
+                  ? product.name
+                  : AppTranslations.instance.localizedFoodName(
+                      name: catalogProduct.name,
+                      nameEn: catalogProduct.nameEn,
+                      locale: Localizations.localeOf(context),
+                    );
 
               return Card(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -310,7 +330,7 @@ class _PantryScreenState extends State<PantryScreen> {
                     child: Icon(Icons.shopping_basket),
                   ),
                   title: Text(
-                    product.name,
+                    displayName,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Column(

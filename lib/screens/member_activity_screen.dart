@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart' as db;
 import '../models/family_member.dart';
+import '../services/profile_change_tracker.dart';
 import 'member_food_preferences_screen.dart';
 
 class MemberActivityScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class MemberActivityScreen extends StatefulWidget {
 
 class _MemberActivityScreenState extends State<MemberActivityScreen> {
   final db.AppDatabase _database = db.AppDatabase();
+  final ProfileChangeTracker _changes = ProfileChangeTracker();
 
   String? _selectedActivity;
 
@@ -126,6 +128,19 @@ class _MemberActivityScreenState extends State<MemberActivityScreen> {
             content: Text('Не удалось сохранить уровень активности'),
           ),
         );
+        return;
+      }
+
+      final storedMember = await _database.getFamilyMember(widget.member.id);
+      if (storedMember != null) {
+        await _changes.markChanged(
+          familyId: storedMember.familyId,
+          memberId: storedMember.id,
+          kinds: const {ProfileChangeKind.nutrition},
+        );
+      }
+
+      if (!mounted) {
         return;
       }
 

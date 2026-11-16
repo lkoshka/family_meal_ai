@@ -1,9 +1,10 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart' as db;
 import '../models/family_member.dart';
+import '../services/profile_change_tracker.dart';
 import 'family_members_screen.dart';
 
 class MemberFoodPreferencesScreen extends StatefulWidget {
@@ -26,6 +27,7 @@ class MemberFoodPreferencesScreen extends StatefulWidget {
 class _MemberFoodPreferencesScreenState
     extends State<MemberFoodPreferencesScreen> {
   final db.AppDatabase _database = db.AppDatabase();
+  final ProfileChangeTracker _changes = ProfileChangeTracker();
 
   String _dietType = 'omnivore';
 
@@ -262,7 +264,7 @@ class _MemberFoodPreferencesScreenState
             _addCustomFood(controller: controller, target: target);
           },
           icon: const Icon(Icons.add),
-          tooltip: 'Добавить',
+          tooltip: context.tr('Добавить'),
         ),
       ],
     );
@@ -334,6 +336,12 @@ class _MemberFoodPreferencesScreenState
       if (storedMember == null) {
         throw Exception('Участник семьи не найден');
       }
+
+      await _changes.markChanged(
+        familyId: storedMember.familyId,
+        memberId: storedMember.id,
+        kinds: const {ProfileChangeKind.preferences},
+      );
 
       final families = await _database.getAllFamilies();
 
@@ -541,9 +549,11 @@ class _MemberFoodPreferencesScreenState
                     TextField(
                       controller: _preferencesController,
                       maxLines: 5,
-                      decoration: const InputDecoration(
-                        hintText: 'Например: люблю рыбу, кроме лосося. Люблю сыр, курицу и авокадо. Овощи предпочитаю приготовленные.',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        hintText: context.tr(
+                          'Например: люблю рыбу, кроме лосося. Люблю сыр, курицу и авокадо. Овощи предпочитаю приготовленные.',
+                        ),
+                        border: const OutlineInputBorder(),
                         alignLabelWithHint: true,
                       ),
                     ),

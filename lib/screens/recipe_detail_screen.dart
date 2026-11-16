@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart';
 import '../services/recipe_image.dart';

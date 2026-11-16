@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart';
 import '../services/family_meal_compatibility_service.dart';
@@ -48,11 +48,20 @@ class _RecipesScreenState extends State<RecipesScreen> {
   List<Recipe> get _filteredRecipes {
     final query = _query.trim().toLowerCase();
     if (query.isEmpty) return _recipes;
+    final locale = Localizations.localeOf(context);
     return _recipes
         .where(
           (recipe) =>
               recipe.name.toLowerCase().contains(query) ||
-              recipe.description.toLowerCase().contains(query),
+              recipe.description.toLowerCase().contains(query) ||
+              AppTranslations.instance
+                  .translate(recipe.name, locale)
+                  .toLowerCase()
+                  .contains(query) ||
+              AppTranslations.instance
+                  .translate(recipe.description, locale)
+                  .toLowerCase()
+                  .contains(query),
         )
         .toList();
   }
@@ -75,7 +84,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
         title: const Text('Рецепты'),
         actions: [
           IconButton(
-            tooltip: 'План питания на неделю',
+            tooltip: context.tr('План питания на неделю'),
             icon: const Icon(Icons.calendar_month_rounded),
             onPressed: () => Navigator.push(
               context,
@@ -97,12 +106,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
                       controller: _searchController,
                       onChanged: (value) => setState(() => _query = value),
                       decoration: InputDecoration(
-                        hintText: 'Найти рецепт или продукт',
+                        hintText: context.tr('Найти рецепт или продукт'),
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: _query.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: 'Очистить',
+                                tooltip: context.tr('Очистить'),
                                 onPressed: () {
                                   _searchController.clear();
                                   setState(() => _query = '');
@@ -125,13 +134,20 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                   ? 2
                                   : 1;
                               return GridView.builder(
-                                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  4,
+                                  16,
+                                  24,
+                                ),
                                 gridDelegate:
                                     SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: columns,
                                       crossAxisSpacing: 14,
                                       mainAxisSpacing: 14,
-                                      childAspectRatio: columns == 1 ? 1.65 : .78,
+                                      childAspectRatio: columns == 1
+                                          ? 1.65
+                                          : .78,
                                     ),
                                 itemCount: _filteredRecipes.length,
                                 itemBuilder: (context, index) =>
@@ -153,9 +169,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
       child: InkWell(
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (_) => RecipeDetailScreen(recipe: recipe),
-          ),
+          MaterialPageRoute(builder: (_) => RecipeDetailScreen(recipe: recipe)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,9 +197,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
                       recipe.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
@@ -209,7 +222,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
                         if (!snapshot.hasData) {
                           return const SizedBox(height: 20);
                         }
-                        final compatible = snapshot.data!.level ==
+                        final compatible =
+                            snapshot.data!.level ==
                             MealCompatibilityLevel.compatible;
                         return Row(
                           children: [

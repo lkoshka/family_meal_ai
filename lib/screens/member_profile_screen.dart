@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart';
 import '../models/family_member.dart' as model;
+import '../services/profile_change_tracker.dart';
 import 'member_goal_screen.dart';
 
 class MemberProfileScreen extends StatefulWidget {
@@ -22,10 +23,12 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final AppDatabase _database = AppDatabase();
+  final ProfileChangeTracker _changes = ProfileChangeTracker();
 
   DateTime? _birthDate;
   String? _gender;
 
+  final TextEditingController _nameController = TextEditingController();
   final TextEditingController _heightController = TextEditingController();
   final TextEditingController _weightController = TextEditingController();
 
@@ -47,6 +50,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
 
     if (member != null) {
       setState(() {
+        _nameController.text = member.name;
         _birthDate = member.birthDate;
         _gender = member.gender;
         _heightController.text = member.heightCm?.toString() ?? '';
@@ -55,6 +59,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
       });
     } else {
       setState(() {
+        _nameController.text = widget.memberName;
         _isLoading = false;
       });
     }
@@ -62,6 +67,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
 
   @override
   void dispose() {
+    _nameController.dispose();
     _heightController.dispose();
     _weightController.dispose();
     super.dispose();
@@ -78,9 +84,9 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
       initialDate: initialDate,
       firstDate: DateTime(1900),
       lastDate: now,
-      helpText: 'Выберите дату рождения',
-      cancelText: 'Отмена',
-      confirmText: 'Готово',
+      helpText: context.tr('Выберите дату рождения'),
+      cancelText: context.tr('Отмена'),
+      confirmText: context.tr('Готово'),
     );
 
     if (!mounted) {
@@ -102,6 +108,8 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
+
+    final name = _nameController.text.trim();
 
     if (_birthDate == null) {
       ScaffoldMessenger.of(context)
@@ -134,16 +142,25 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
     try {
       await _database.updateFamilyMember(
         id: widget.memberId,
-        name: widget.memberName,
+        name: name,
         birthDate: _birthDate,
         gender: _gender,
         heightCm: height,
         weightKg: weight,
       );
 
+      final storedMember = await _database.getFamilyMember(widget.memberId);
+      if (storedMember != null) {
+        await _changes.markChanged(
+          familyId: storedMember.familyId,
+          memberId: storedMember.id,
+          kinds: const {ProfileChangeKind.nutrition},
+        );
+      }
+
       final member = model.FamilyMember(
         id: widget.memberId,
-        name: widget.memberName,
+        name: name,
         birthDate: _birthDate!,
         gender: _gender == 'female' ? model.Gender.female : model.Gender.male,
         heightCm: height,
@@ -179,7 +196,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.memberName)),
+      appBar: AppBar(title: const Text('Редактировать профиль')),
       body: SafeArea(
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -203,6 +220,31 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                         style: TextStyle(fontSize: 16),
                       ),
                       const SizedBox(height: 32),
+
+                      TextFormField(
+                        controller: _nameController,
+                        autofocus: false,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          labelText: context.tr('Имя'),
+                          prefixIcon: const Icon(Icons.person_outline),
+                          border: const OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          final name = value?.trim() ?? '';
+                          if (name.isEmpty) {
+                            return context.tr('Введите имя');
+                          }
+                          if (name.length > 50) {
+                            return context.tr(
+                              'Имя не может быть длиннее 50 символов',
+                            );
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 24),
 
                       const Text(
                         'Дата рождения',
@@ -264,14 +306,14 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(
-                          labelText: 'Рост',
-                          suffixText: 'см',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: context.tr('Рост'),
+                          suffixText: context.tr('см'),
+                          border: const OutlineInputBorder(),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return 'Введите рост';
+                            return context.tr('Введите рост');
                           }
 
                           final height = double.tryParse(
@@ -279,7 +321,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                           );
 
                           if (height == null || height < 40 || height > 250) {
-                            return 'Введите корректный рост';
+                            return context.tr('Введите корректный рост');
                           }
 
                           return null;
@@ -293,14 +335,14 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(
-                          labelText: 'Вес',
-                          suffixText: 'кг',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: context.tr('Вес'),
+                          suffixText: context.tr('кг'),
+                          border: const OutlineInputBorder(),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return 'Введите вес';
+                            return context.tr('Введите вес');
                           }
 
                           final weight = double.tryParse(
@@ -308,7 +350,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                           );
 
                           if (weight == null || weight < 2 || weight > 300) {
-                            return 'Введите корректный вес';
+                            return context.tr('Введите корректный вес');
                           }
 
                           return null;

@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart' as db;
 import '../models/family_member.dart';
+import '../services/profile_change_tracker.dart';
 import 'member_activity_screen.dart';
 
 class MemberGoalScreen extends StatefulWidget {
@@ -15,6 +16,7 @@ class MemberGoalScreen extends StatefulWidget {
 
 class _MemberGoalScreenState extends State<MemberGoalScreen> {
   final db.AppDatabase _database = db.AppDatabase();
+  final ProfileChangeTracker _changes = ProfileChangeTracker();
 
   String? _selectedGoal;
 
@@ -117,6 +119,19 @@ class _MemberGoalScreenState extends State<MemberGoalScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Не удалось сохранить цель')),
         );
+        return;
+      }
+
+      final storedMember = await _database.getFamilyMember(widget.member.id);
+      if (storedMember != null) {
+        await _changes.markChanged(
+          familyId: storedMember.familyId,
+          memberId: storedMember.id,
+          kinds: const {ProfileChangeKind.nutrition},
+        );
+      }
+
+      if (!mounted) {
         return;
       }
 

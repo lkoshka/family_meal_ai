@@ -1,6 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'database/app_database.dart';
+import 'localization/app_locale_controller.dart';
+import 'localization/language_menu_button.dart';
 import 'screens/create_family_screen.dart';
 import 'screens/family_summary_screen.dart';
 import 'services/food_product_seeder.dart';
@@ -10,6 +13,9 @@ import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await AppTranslations.instance.load();
+  await AppLocaleController.instance.load();
 
   final database = AppDatabase();
 
@@ -24,11 +30,23 @@ class FamilyMealAI extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Family Meal AI',
-      theme: AppTheme.light,
-      home: const WelcomeScreen(),
+    return AnimatedBuilder(
+      animation: AppLocaleController.instance,
+      builder: (context, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'Family Meal AI',
+        theme: AppTheme.light,
+        locale: AppLocaleController.instance.locale,
+        supportedLocales: AppLocaleController.supportedLocales,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        localeResolutionCallback: (deviceLocale, supportedLocales) =>
+            AppLocaleController.resolve(deviceLocale, supportedLocales),
+        home: const WelcomeScreen(),
+      ),
     );
   }
 }
@@ -106,63 +124,78 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(18),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 820;
-                  final copy = _WelcomeCopy(
-                    isLoading: _isLoading,
-                    family: _existingFamily,
-                    onContinue: _openExistingFamily,
-                    onCreate: _createFamily,
-                  );
-                  final image = ClipRRect(
-                    borderRadius: BorderRadius.circular(34),
-                    child: AspectRatio(
-                      aspectRatio: wide ? 0.95 : 1.55,
-                      child: Image.asset(
-                        'assets/images/family_meal_hero.png',
-                        fit: BoxFit.cover,
-                        alignment: Alignment.centerRight,
-                      ),
-                    ),
-                  );
-                  return Container(
-                    padding: EdgeInsets.all(wide ? 26 : 14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(40),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x14000000),
-                          blurRadius: 50,
-                          offset: Offset(0, 20),
-                        ),
-                      ],
-                    ),
-                    child: wide
-                        ? Row(
-                            children: [
-                              Expanded(child: Padding(
-                                padding: const EdgeInsets.all(28),
-                                child: copy,
-                              )),
-                              const SizedBox(width: 24),
-                              Expanded(child: image),
-                            ],
-                          )
-                        : Column(
-                            children: [image, const SizedBox(height: 22), copy],
+        child: Stack(
+          children: [
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(18),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1180),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final wide = constraints.maxWidth >= 820;
+                      final copy = _WelcomeCopy(
+                        isLoading: _isLoading,
+                        family: _existingFamily,
+                        onContinue: _openExistingFamily,
+                        onCreate: _createFamily,
+                      );
+                      final image = ClipRRect(
+                        borderRadius: BorderRadius.circular(34),
+                        child: AspectRatio(
+                          aspectRatio: wide ? 0.95 : 1.55,
+                          child: Image.asset(
+                            'assets/images/family_meal_hero.png',
+                            fit: BoxFit.cover,
+                            alignment: Alignment.centerRight,
                           ),
-                  );
-                },
+                        ),
+                      );
+                      return Container(
+                        padding: EdgeInsets.all(wide ? 26 : 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(40),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x14000000),
+                              blurRadius: 50,
+                              offset: Offset(0, 20),
+                            ),
+                          ],
+                        ),
+                        child: wide
+                            ? Row(
+                                children: [
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(28),
+                                      child: copy,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 24),
+                                  Expanded(child: image),
+                                ],
+                              )
+                            : Column(
+                                children: [
+                                  image,
+                                  const SizedBox(height: 22),
+                                  copy,
+                                ],
+                              ),
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
-          ),
+            const PositionedDirectional(
+              top: 10,
+              end: 10,
+              child: LanguageMenuButton(),
+            ),
+          ],
         ),
       ),
     );
@@ -205,21 +238,22 @@ class _WelcomeCopy extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        Text('Family Meal AI', style: Theme.of(context).textTheme.headlineLarge),
+        Text(
+          'Family Meal AI',
+          style: Theme.of(context).textTheme.headlineLarge,
+        ),
         const SizedBox(height: 14),
         Text(
           'Меню, которое подходит каждому.',
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            color: AppColors.coralDark,
-          ),
+          style: Theme.of(context).textTheme.headlineMedium
+              ?.copyWith(color: AppColors.coralDark),
         ),
         const SizedBox(height: 14),
         Text(
           'Планируйте неделю, учитывайте цели и ограничения семьи, '
           'а список покупок соберётся автоматически.',
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: AppColors.muted,
-          ),
+          style: Theme.of(context).textTheme.bodyLarge
+              ?.copyWith(color: AppColors.muted),
         ),
         const SizedBox(height: 22),
         const Wrap(
@@ -227,7 +261,10 @@ class _WelcomeCopy extends StatelessWidget {
           runSpacing: 8,
           children: [
             _WelcomeTag(icon: Icons.calendar_month_rounded, text: '7 дней'),
-            _WelcomeTag(icon: Icons.auto_awesome_rounded, text: 'Личные порции'),
+            _WelcomeTag(
+              icon: Icons.auto_awesome_rounded,
+              text: 'Личные порции',
+            ),
             _WelcomeTag(icon: Icons.shopping_bag_outlined, text: 'Покупки'),
           ],
         ),

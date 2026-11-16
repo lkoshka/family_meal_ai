@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart';
 import 'family_members_screen.dart';
@@ -96,10 +96,10 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
 
               TextField(
                 controller: _familyNameController,
-                decoration: const InputDecoration(
-                  labelText: 'Название семьи',
-                  hintText: 'Например: Наша семья',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr('Название семьи'),
+                  hintText: context.tr('Например: Наша семья'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
 

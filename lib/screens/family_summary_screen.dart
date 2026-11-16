@@ -1,12 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart';
+import '../localization/language_menu_button.dart';
 import '../services/nutrition_calculator.dart';
 import '../services/family_menu_planner.dart';
 import '../theme/app_theme.dart';
 import 'recipes_screen.dart';
 import 'weekly_plan_screen.dart';
 import 'family_members_screen.dart';
+import 'member_profile_screen.dart';
+import 'member_weight_progress_screen.dart';
 import 'pantry_screen.dart';
 
 class FamilySummaryScreen extends StatefulWidget {
@@ -124,6 +127,30 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
     }
 
     return age;
+  }
+
+  Future<void> _editMember(FamilyMember member) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            MemberProfileScreen(memberId: member.id, memberName: member.name),
+      ),
+    );
+    if (mounted) await _loadMembers();
+  }
+
+  Future<void> _openWeightProgress(FamilyMember member) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MemberWeightProgressScreen(
+          memberId: member.id,
+          memberName: member.name,
+        ),
+      ),
+    );
+    if (mounted) await _loadMembers();
   }
 
   Widget _buildDinnerTargets(FamilyMember member) {
@@ -270,9 +297,8 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.muted,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: AppColors.muted),
                     ),
                   ],
                 ),
@@ -361,7 +387,10 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _InfoPill(icon: Icons.flag_outlined, text: _goalText(member.goal)),
+                _InfoPill(
+                  icon: Icons.flag_outlined,
+                  text: _goalText(member.goal),
+                ),
                 _InfoPill(
                   icon: Icons.directions_run_rounded,
                   text: _activityText(member.activity),
@@ -378,6 +407,23 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
                   ),
               ],
             ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _editMember(member),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Редактировать профиль'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _openWeightProgress(member),
+                  icon: const Icon(Icons.monitor_weight_outlined),
+                  label: const Text('Прогресс веса'),
+                ),
+              ],
+            ),
             _buildNutritionTargets(member),
             _buildDinnerTargets(member),
           ],
@@ -392,8 +438,9 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
       appBar: AppBar(
         title: const Text('Главная'),
         actions: [
+          const LanguageMenuButton(compact: true),
           IconButton(
-            tooltip: 'Продукты дома',
+            tooltip: context.tr('Продукты дома'),
             icon: const Icon(Icons.kitchen_outlined),
             onPressed: () => Navigator.push(
               context,
@@ -403,7 +450,7 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
             ),
           ),
           IconButton(
-            tooltip: 'Профили семьи',
+            tooltip: context.tr('Профили семьи'),
             icon: const Icon(Icons.groups_2_outlined),
             onPressed: () => Navigator.push(
               context,
@@ -429,7 +476,9 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
                       constraints: const BoxConstraints(minHeight: 230),
                       decoration: BoxDecoration(
                         image: const DecorationImage(
-                          image: AssetImage('assets/images/family_meal_hero.png'),
+                          image: AssetImage(
+                            'assets/images/family_meal_hero.png',
+                          ),
                           fit: BoxFit.cover,
                           alignment: Alignment.centerRight,
                         ),
@@ -439,12 +488,16 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
                         padding: const EdgeInsets.all(26),
                         decoration: const BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [Color(0xF7FFF9F1), Color(0xCFFFF9F1), Color(0x00FFF9F1)],
+                            colors: [
+                              Color(0xF7FFF9F1),
+                              Color(0xCFFFF9F1),
+                              Color(0x00FFF9F1),
+                            ],
                             stops: [0, .48, .82],
                           ),
                         ),
                         child: Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: AlignmentDirectional.centerStart,
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 470),
                             child: Column(
@@ -460,8 +513,12 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 10),
-                                Text('Добро пожаловать, ${widget.familyName}',
-                                    style: Theme.of(context).textTheme.headlineLarge),
+                                Text(
+                                  'Добро пожаловать, ${widget.familyName}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineLarge,
+                                ),
                                 const SizedBox(height: 9),
                                 Text(
                                   '${_members.length} участника · личные порции · один общий список покупок',
