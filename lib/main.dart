@@ -10,6 +10,7 @@ import 'services/food_product_seeder.dart';
 import 'services/offline_recipe_seeder.dart';
 import 'services/recipe_seeder.dart';
 import 'theme/app_theme.dart';
+import 'widgets/brand_logo.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -123,80 +124,80 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Center(
+      backgroundColor: BrandColors.emerald,
+      body: Stack(
+        children: [
+          const PositionedDirectional(
+            top: -210,
+            end: -150,
+            child: _BrandGlow(size: 520, opacity: 0.12),
+          ),
+          const PositionedDirectional(
+            bottom: -250,
+            start: -180,
+            child: _BrandGlow(size: 600, opacity: 0.07),
+          ),
+          SafeArea(
+            child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.fromLTRB(22, 48, 22, 28),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1180),
+                  constraints: const BoxConstraints(maxWidth: 1080),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final wide = constraints.maxWidth >= 820;
+                      final wide = constraints.maxWidth >= 780;
                       final copy = _WelcomeCopy(
                         isLoading: _isLoading,
                         family: _existingFamily,
                         onContinue: _openExistingFamily,
                         onCreate: _createFamily,
                       );
-                      final image = ClipRRect(
-                        borderRadius: BorderRadius.circular(34),
-                        child: AspectRatio(
-                          aspectRatio: wide ? 0.95 : 1.55,
-                          child: Image.asset(
-                            'assets/images/family_meal_hero.png',
-                            fit: BoxFit.cover,
-                            alignment: Alignment.centerRight,
-                          ),
-                        ),
-                      );
-                      return Container(
-                        padding: EdgeInsets.all(wide ? 26 : 14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(40),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x14000000),
-                              blurRadius: 50,
-                              offset: Offset(0, 20),
-                            ),
+
+                      if (!wide) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const BrandLogo(maxWidth: 430),
+                            const SizedBox(height: 38),
+                            copy,
                           ],
-                        ),
-                        child: wide
-                            ? Row(
-                                children: [
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(28),
-                                      child: copy,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 24),
-                                  Expanded(child: image),
-                                ],
-                              )
-                            : Column(
-                                children: [
-                                  image,
-                                  const SizedBox(height: 22),
-                                  copy,
-                                ],
-                              ),
+                        );
+                      }
+
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            flex: 6,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const BrandLogo(maxWidth: 520),
+                                const SizedBox(height: 28),
+                                copy,
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 72),
+                          const Expanded(flex: 4, child: _BrandIconPanel()),
+                        ],
                       );
                     },
                   ),
                 ),
               ),
             ),
-            const PositionedDirectional(
-              top: 10,
-              end: 10,
-              child: LanguageMenuButton(),
+          ),
+          const SafeArea(
+            child: Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: _BrandedLanguageButton(),
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -224,36 +225,39 @@ class _WelcomeCopy extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            color: AppColors.sageSoft,
+            color: BrandColors.champagne.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(99),
+            border: Border.all(
+              color: BrandColors.champagne.withValues(alpha: 0.35),
+            ),
           ),
           child: const Text(
             'УМНОЕ ПИТАНИЕ ДЛЯ СЕМЬИ',
             style: TextStyle(
-              color: Color(0xFF355B3B),
+              color: BrandColors.champagneLight,
               fontSize: 12,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.7,
             ),
           ),
         ),
-        const SizedBox(height: 24),
-        Text(
-          'Family Meal AI',
-          style: Theme.of(context).textTheme.headlineLarge,
-        ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 22),
         Text(
           'Меню, которое подходит каждому.',
-          style: Theme.of(context).textTheme.headlineMedium
-              ?.copyWith(color: AppColors.coralDark),
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            color: BrandColors.champagneLight,
+            fontSize: 36,
+            height: 1.08,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.8,
+          ),
         ),
         const SizedBox(height: 14),
         Text(
           'Планируйте неделю, учитывайте цели и ограничения семьи, '
           'а список покупок соберётся автоматически.',
           style: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: AppColors.muted),
+              ?.copyWith(color: BrandColors.mutedOnDark, height: 1.55),
         ),
         const SizedBox(height: 22),
         const Wrap(
@@ -270,28 +274,75 @@ class _WelcomeCopy extends StatelessWidget {
         ),
         const SizedBox(height: 30),
         if (isLoading)
-          const Center(child: CircularProgressIndicator())
-        else ...[
-          if (family != null)
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: onContinue,
-                icon: const Icon(Icons.arrow_forward_rounded),
-                label: Text('Открыть меню семьи «${family!.name}»'),
-              ),
-            ),
-          if (family != null) const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: onCreate,
-              icon: const Icon(Icons.group_add_outlined),
-              label: Text(family == null ? 'Создать семью' : 'Новая семья'),
-            ),
+          const Center(
+            child: CircularProgressIndicator(color: BrandColors.champagne),
+          )
+        else
+          _WelcomeActions(
+            family: family,
+            onContinue: onContinue,
+            onCreate: onCreate,
           ),
-        ],
       ],
+    );
+  }
+}
+
+class _WelcomeActions extends StatelessWidget {
+  const _WelcomeActions({
+    required this.family,
+    required this.onContinue,
+    required this.onCreate,
+  });
+
+  final Family? family;
+  final VoidCallback onContinue;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    final openButton = family == null
+        ? null
+        : FilledButton.icon(
+            onPressed: onContinue,
+            style: FilledButton.styleFrom(
+              backgroundColor: BrandColors.champagne,
+              foregroundColor: BrandColors.emeraldDeep,
+              side: const BorderSide(color: BrandColors.champagneLight),
+            ),
+            icon: const Icon(Icons.arrow_forward_rounded),
+            label: Text('Открыть меню семьи «${family!.name}»'),
+          );
+    final createButton = OutlinedButton.icon(
+      onPressed: onCreate,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: BrandColors.champagneLight,
+        side: BorderSide(color: BrandColors.champagne.withValues(alpha: 0.65)),
+      ),
+      icon: const Icon(Icons.group_add_outlined),
+      label: Text(family == null ? 'Создать семью' : 'Новая семья'),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (openButton != null && constraints.maxWidth >= 500) {
+          return Row(
+            children: [
+              Expanded(flex: 3, child: openButton),
+              const SizedBox(width: 12),
+              Expanded(flex: 2, child: createButton),
+            ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (openButton != null) ...[openButton, const SizedBox(height: 10)],
+            createButton,
+          ],
+        );
+      },
     );
   }
 }
@@ -307,17 +358,106 @@ class _WelcomeTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.82),
+        color: Colors.white.withValues(alpha: 0.055),
         borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(
+          color: BrandColors.champagne.withValues(alpha: 0.22),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 17, color: AppColors.sage),
+          Icon(icon, size: 17, color: BrandColors.champagne),
           const SizedBox(width: 6),
-          Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(
+            text,
+            style: const TextStyle(
+              color: BrandColors.mutedOnDark,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _BrandIconPanel extends StatelessWidget {
+  const _BrandIconPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 1,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(56),
+          border: Border.all(
+            color: BrandColors.champagne.withValues(alpha: 0.22),
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x33000000),
+              blurRadius: 70,
+              offset: Offset(0, 28),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(55),
+          child: Image.asset(
+            'assets/branding/family_meal_icon.png',
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.high,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandGlow extends StatelessWidget {
+  const _BrandGlow({required this.size, required this.opacity});
+
+  final double size;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              BrandColors.champagne.withValues(alpha: opacity),
+              Colors.transparent,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandedLanguageButton extends StatelessWidget {
+  const _BrandedLanguageButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: BrandColors.emeraldDeep.withValues(alpha: 0.72),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: BrandColors.champagne.withValues(alpha: 0.32),
+        ),
+      ),
+      child: const IconTheme(
+        data: IconThemeData(color: BrandColors.champagneLight),
+        child: LanguageMenuButton(compact: true),
       ),
     );
   }

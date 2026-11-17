@@ -1,5 +1,21 @@
 import 'package:flutter/material.dart';
 
+/// Approved Family Meal AI brand palette.
+///
+/// These tokens are separate from the existing screen colors so the visual
+/// migration can happen one surface at a time without changing status, meal,
+/// or chart colors elsewhere in the app.
+abstract final class BrandColors {
+  static const emerald = Color(0xFF012A1F);
+  static const emeraldDeep = Color(0xFF011F18);
+  static const emeraldLight = Color(0xFF0E4736);
+  static const champagne = Color(0xFFF0C37A);
+  static const champagneLight = Color(0xFFFDF0C8);
+  static const ivory = Color(0xFFFBF7EF);
+  static const ink = Color(0xFF17211C);
+  static const mutedOnDark = Color(0xFFD7DFDA);
+}
+
 abstract final class AppColors {
   static const background = Color(0xFFFFFBF5);
   static const surface = Color(0xFFFFFFFF);
@@ -137,7 +153,10 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(17),
           borderSide: const BorderSide(color: AppColors.line),

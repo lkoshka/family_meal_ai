@@ -71,6 +71,7 @@ flutter:
 
   assets:
     - assets/data/
+    - assets/branding/
     - assets/i18n/
     - assets/images/
     - assets/images/recipes/

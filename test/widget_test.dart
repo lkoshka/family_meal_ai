@@ -28,7 +28,7 @@ void main() {
     try {
       await tester.pumpWidget(const FamilyMealAI());
 
-      expect(find.text('Family Meal AI'), findsOneWidget);
+      expect(find.byKey(const Key('family-meal-logo')), findsOneWidget);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(database.close);
