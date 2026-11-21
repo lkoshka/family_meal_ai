@@ -5,6 +5,7 @@ import '../localization/language_menu_button.dart';
 import '../services/nutrition_calculator.dart';
 import '../services/family_menu_planner.dart';
 import '../theme/app_theme.dart';
+import '../widgets/brand_logo.dart';
 import 'recipes_screen.dart';
 import 'weekly_plan_screen.dart';
 import 'family_members_screen.dart';
@@ -28,6 +29,7 @@ class FamilySummaryScreen extends StatefulWidget {
 
 class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
   final AppDatabase _database = AppDatabase();
+  final ScrollController _scrollController = ScrollController();
 
   List<FamilyMember> _members = [];
   bool _isLoading = true;
@@ -36,6 +38,12 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
   void initState() {
     super.initState();
     _loadMembers();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadMembers() async {
@@ -164,19 +172,30 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white.withValues(alpha: 0.055),
+        border: Border.all(
+          color: BrandColors.champagne.withValues(alpha: 0.28),
+        ),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.dinner_dining, size: 20),
+              Icon(
+                Icons.dinner_dining,
+                size: 20,
+                color: BrandColors.emeraldLight,
+              ),
               SizedBox(width: 8),
               Text(
                 'Цель на семейный ужин',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                style: TextStyle(
+                  color: BrandColors.champagneLight,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
             ],
           ),
@@ -204,15 +223,22 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
         margin: const EdgeInsets.only(top: 14),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
+          color: BrandColors.champagne.withValues(alpha: 0.09),
+          border: Border.all(
+            color: BrandColors.champagne.withValues(alpha: 0.2),
+          ),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
               'Расчёт питания',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              style: TextStyle(
+                color: BrandColors.champagneLight,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -249,15 +275,19 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
         children: [
           Text(
             label,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              color: BrandColors.mutedOnDark,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             value,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              color: BrandColors.champagneLight,
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ],
       ),
@@ -271,8 +301,27 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
     required Color color,
     required VoidCallback onTap,
   }) {
-    return Card(
+    return Container(
       clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            BrandColors.emeraldLight.withValues(alpha: 0.95),
+            BrandColors.emeraldDeep.withValues(alpha: 0.98),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: color.withValues(alpha: 0.24)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -293,17 +342,21 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(color: BrandColors.champagneLight),
+                    ),
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
                       style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: AppColors.muted),
+                          ?.copyWith(color: BrandColors.mutedOnDark),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+              Icon(Icons.arrow_forward_ios_rounded, size: 16, color: color),
             ],
           ),
         ),
@@ -313,9 +366,37 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
 
   Widget _memberCard(FamilyMember member, int index) {
     final age = _age(member.birthDate);
-    final accents = [AppColors.coral, AppColors.sage, AppColors.honey];
+    final accents = [
+      BrandColors.emeraldLight,
+      BrandColors.champagne,
+      BrandColors.emerald,
+    ];
     final accent = accents[index % accents.length];
-    return Card(
+    final avatarForeground = accent == BrandColors.champagne
+        ? BrandColors.emerald
+        : accent;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            BrandColors.emeraldLight.withValues(alpha: 0.82),
+            BrandColors.emeraldDeep.withValues(alpha: 0.96),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: BrandColors.champagne.withValues(alpha: 0.22),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 26,
+            offset: const Offset(0, 14),
+          ),
+        ],
+      ),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -336,7 +417,7 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
                         ? '?'
                         : member.name.trim()[0].toUpperCase(),
                     style: TextStyle(
-                      color: accent,
+                      color: avatarForeground,
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                     ),
@@ -349,7 +430,8 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
                     children: [
                       Text(
                         member.name,
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(color: BrandColors.champagneLight),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -357,7 +439,7 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
                           if (age != null) '$age лет',
                           _dietText(member.dietType),
                         ].join(' · '),
-                        style: const TextStyle(color: AppColors.muted),
+                        style: const TextStyle(color: BrandColors.mutedOnDark),
                       ),
                     ],
                   ),
@@ -368,13 +450,16 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.sageSoft,
+                    color: BrandColors.champagne.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: BrandColors.champagne.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: const Text(
                     'Профиль готов',
                     style: TextStyle(
-                      color: Color(0xFF355B3B),
+                      color: BrandColors.champagneLight,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
@@ -414,11 +499,22 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
               children: [
                 OutlinedButton.icon(
                   onPressed: () => _editMember(member),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BrandColors.champagneLight,
+                    backgroundColor: Colors.white.withValues(alpha: 0.04),
+                    side: BorderSide(
+                      color: BrandColors.champagne.withValues(alpha: 0.55),
+                    ),
+                  ),
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Редактировать профиль'),
                 ),
                 FilledButton.tonalIcon(
                   onPressed: () => _openWeightProgress(member),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BrandColors.champagne,
+                    foregroundColor: BrandColors.emeraldDeep,
+                  ),
                   icon: const Icon(Icons.monitor_weight_outlined),
                   label: const Text('Прогресс веса'),
                 ),
@@ -436,7 +532,10 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Главная'),
+        toolbarHeight: 68,
+        backgroundColor: BrandColors.emeraldDeep,
+        foregroundColor: BrandColors.champagneLight,
+        title: const SizedBox(height: 36, child: BrandLogo(maxWidth: 190)),
         actions: [
           const LanguageMenuButton(compact: true),
           IconButton(
@@ -465,137 +564,250 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : ResponsivePage(
-                child: ListView(
-                  children: [
-                    Container(
-                      clipBehavior: Clip.antiAlias,
-                      constraints: const BoxConstraints(minHeight: 230),
-                      decoration: BoxDecoration(
-                        image: const DecorationImage(
-                          image: AssetImage(
-                            'assets/images/family_meal_hero.png',
-                          ),
-                          fit: BoxFit.cover,
-                          alignment: Alignment.centerRight,
-                        ),
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.all(26),
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Color(0xF7FFF9F1),
-                              Color(0xCFFFF9F1),
-                              Color(0x00FFF9F1),
-                            ],
-                            stops: [0, .48, .82],
-                          ),
-                        ),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 470),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'ВАША НЕДЕЛЯ',
-                                  style: TextStyle(
-                                    color: AppColors.coralDark,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1,
+      backgroundColor: BrandColors.emeraldDeep,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [BrandColors.emerald, BrandColors.emeraldDeep],
+          ),
+        ),
+        child: SafeArea(
+          child: _isLoading
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: BrandColors.champagne,
+                  ),
+                )
+              : ScrollbarTheme(
+                  data: const ScrollbarThemeData(
+                    thumbColor: WidgetStatePropertyAll<Color>(
+                      BrandColors.champagne,
+                    ),
+                    trackColor: WidgetStatePropertyAll<Color>(
+                      Color(0x26000000),
+                    ),
+                    trackBorderColor: WidgetStatePropertyAll<Color>(
+                      Color(0x44F0C37A),
+                    ),
+                  ),
+                  child: Scrollbar(
+                    controller: _scrollController,
+                    thumbVisibility: true,
+                    trackVisibility: true,
+                    interactive: true,
+                    thickness: 8,
+                    radius: const Radius.circular(12),
+                    child: ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context)
+                          .copyWith(scrollbars: false),
+                      child: ResponsivePage(
+                        maxWidth: 1140,
+                        padding: const EdgeInsets.fromLTRB(20, 18, 28, 40),
+                        child: ListView(
+                          controller: _scrollController,
+                          children: [
+                            Container(
+                              clipBehavior: Clip.antiAlias,
+                              constraints: const BoxConstraints(minHeight: 230),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    BrandColors.emeraldLight,
+                                    BrandColors.emeraldDeep,
+                                  ],
+                                ),
+                                image: const DecorationImage(
+                                  image: AssetImage(
+                                    'assets/branding/family_meal_icon.png',
+                                  ),
+                                  fit: BoxFit.contain,
+                                  alignment: Alignment.centerRight,
+                                  opacity: 0.28,
+                                ),
+                                borderRadius: BorderRadius.circular(30),
+                                border: Border.fromBorderSide(
+                                  BorderSide(color: Color(0x55F0C37A)),
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Color(0x50000000),
+                                    blurRadius: 34,
+                                    offset: Offset(0, 18),
+                                  ),
+                                ],
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.all(26),
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Color(0xF2012A1F),
+                                      Color(0xC8012A1F),
+                                      Color(0x08012A1F),
+                                    ],
+                                    stops: [0, .58, 1],
                                   ),
                                 ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  'Добро пожаловать, ${widget.familyName}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineLarge,
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 470,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'ВАША НЕДЕЛЯ',
+                                          style: TextStyle(
+                                            color: BrandColors.champagne,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 1,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Text(
+                                          'Добро пожаловать, ${widget.familyName}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .headlineLarge
+                                              ?.copyWith(
+                                                color:
+                                                    BrandColors.champagneLight,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 9),
+                                        Text(
+                                          '${_members.length} участника · личные порции · один общий список покупок',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyLarge
+                                              ?.copyWith(
+                                                color: BrandColors.mutedOnDark,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                                const SizedBox(height: 9),
-                                Text(
-                                  '${_members.length} участника · личные порции · один общий список покупок',
-                                  style: Theme.of(context).textTheme.bodyLarge
-                                      ?.copyWith(color: AppColors.muted),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
+                            const SizedBox(height: 18),
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final stacked = constraints.maxWidth < 720;
+                                final cardWidth = stacked
+                                    ? constraints.maxWidth
+                                    : (constraints.maxWidth - 24) / 3;
+
+                                final cards = [
+                                  _actionCard(
+                                    icon: Icons.calendar_month_rounded,
+                                    title: 'Меню на неделю',
+                                    subtitle: 'Порции, замены и покупки',
+                                    color: BrandColors.champagne,
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => WeeklyPlanScreen(
+                                          familyId: widget.familyId,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  _actionCard(
+                                    icon: Icons.auto_stories_outlined,
+                                    title: 'Рецепты',
+                                    subtitle: 'Подбор и адаптация для семьи',
+                                    color: BrandColors.champagne,
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => RecipesScreen(
+                                          familyId: widget.familyId,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  _actionCard(
+                                    icon: Icons.shopping_bag_outlined,
+                                    title: 'Покупки и запасы',
+                                    subtitle:
+                                        'Что есть дома и что нужно купить',
+                                    color: BrandColors.champagne,
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => PantryScreen(
+                                          familyId: widget.familyId,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ];
+
+                                return Wrap(
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: [
+                                    for (final card in cards)
+                                      SizedBox(width: cardWidth, child: card),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 28),
+                            Text(
+                              'Ваша семья',
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(color: BrandColors.champagneLight),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Цели и расчёты учитываются в общем меню автоматически.',
+                              style: TextStyle(color: BrandColors.mutedOnDark),
+                            ),
+                            const SizedBox(height: 14),
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final twoColumns = constraints.maxWidth >= 900;
+                                final cardWidth = twoColumns
+                                    ? (constraints.maxWidth - 14) / 2
+                                    : constraints.maxWidth;
+
+                                return Wrap(
+                                  spacing: 14,
+                                  runSpacing: 14,
+                                  children: [
+                                    for (
+                                      var index = 0;
+                                      index < _members.length;
+                                      index++
+                                    )
+                                      SizedBox(
+                                        width: cardWidth,
+                                        child: _memberCard(
+                                          _members[index],
+                                          index,
+                                        ),
+                                      ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final stacked = constraints.maxWidth < 680;
-                        final recipes = _actionCard(
-                          icon: Icons.auto_stories_outlined,
-                          title: 'Рецепты',
-                          subtitle: 'Подбор и адаптация для семьи',
-                          color: AppColors.sage,
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  RecipesScreen(familyId: widget.familyId),
-                            ),
-                          ),
-                        );
-                        final menu = _actionCard(
-                          icon: Icons.calendar_month_rounded,
-                          title: 'Меню на неделю',
-                          subtitle: 'Порции, замены и покупки',
-                          color: AppColors.coral,
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  WeeklyPlanScreen(familyId: widget.familyId),
-                            ),
-                          ),
-                        );
-                        return stacked
-                            ? Column(
-                                children: [
-                                  menu,
-                                  const SizedBox(height: 10),
-                                  recipes,
-                                ],
-                              )
-                            : Row(
-                                children: [
-                                  Expanded(child: menu),
-                                  const SizedBox(width: 12),
-                                  Expanded(child: recipes),
-                                ],
-                              );
-                      },
-                    ),
-                    const SizedBox(height: 28),
-                    Text(
-                      'Ваша семья',
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Цели и расчёты учитываются в общем меню автоматически.',
-                      style: TextStyle(color: AppColors.muted),
-                    ),
-                    const SizedBox(height: 14),
-                    for (var index = 0; index < _members.length; index++) ...[
-                      _memberCard(_members[index], index),
-                      const SizedBox(height: 12),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -612,16 +824,26 @@ class _InfoPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: Colors.white.withValues(alpha: 0.055),
         borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(
+          color: BrandColors.champagne.withValues(alpha: 0.42),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: AppColors.sage),
+          Icon(icon, size: 16, color: BrandColors.champagne),
           const SizedBox(width: 6),
-          Text(text, style: const TextStyle(fontSize: 13)),
+          Flexible(
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: BrandColors.mutedOnDark,
+                fontSize: 13,
+              ),
+            ),
+          ),
         ],
       ),
     );
