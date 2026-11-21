@@ -3,6 +3,7 @@ import 'package:family_meal_ai/localization/app_material.dart';
 import '../database/app_database.dart';
 import '../services/family_meal_compatibility_service.dart';
 import '../services/recipe_image.dart';
+import '../theme/app_theme.dart';
 import 'recipe_detail_screen.dart';
 import 'weekly_plan_screen.dart';
 
@@ -17,6 +18,7 @@ class RecipesScreen extends StatefulWidget {
 class _RecipesScreenState extends State<RecipesScreen> {
   final AppDatabase _database = AppDatabase();
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   List<Recipe> _recipes = [];
   List<FamilyMember> _members = [];
   bool _isLoading = true;
@@ -31,7 +33,34 @@ class _RecipesScreenState extends State<RecipesScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  Widget _brandScrollbar(Widget child) {
+    return ScrollbarTheme(
+      data: ScrollbarTheme.of(context).copyWith(
+        thumbColor: const WidgetStatePropertyAll(BrandColors.champagne),
+        trackColor: WidgetStatePropertyAll(
+          BrandColors.emeraldLight.withValues(alpha: .72),
+        ),
+        trackBorderColor: WidgetStatePropertyAll(
+          BrandColors.champagne.withValues(alpha: .38),
+        ),
+        thickness: const WidgetStatePropertyAll(10),
+        radius: const Radius.circular(12),
+      ),
+      child: Scrollbar(
+        controller: _scrollController,
+        thumbVisibility: true,
+        trackVisibility: true,
+        interactive: true,
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: child,
+        ),
+      ),
+    );
   }
 
   Future<void> _loadRecipes() async {
@@ -80,7 +109,15 @@ class _RecipesScreenState extends State<RecipesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: BrandColors.emeraldDeep,
       appBar: AppBar(
+        backgroundColor: BrandColors.emeraldDeep,
+        foregroundColor: BrandColors.champagneLight,
+        titleTextStyle: const TextStyle(
+          color: BrandColors.champagneLight,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+        ),
         title: const Text('Рецепты'),
         actions: [
           IconButton(
@@ -95,69 +132,121 @@ class _RecipesScreenState extends State<RecipesScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: (value) => setState(() => _query = value),
-                      decoration: InputDecoration(
-                        hintText: context.tr('Найти рецепт или продукт'),
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        suffixIcon: _query.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: context.tr('Очистить'),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() => _query = '');
-                                },
-                                icon: const Icon(Icons.close_rounded),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [BrandColors.emerald, BrandColors.emeraldDeep],
+          ),
+        ),
+        child: SafeArea(
+          child: _isLoading
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: BrandColors.champagne,
+                  ),
+                )
+              : Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: (value) => setState(() => _query = value),
+                        decoration: InputDecoration(
+                          hintText: context.tr('Найти рецепт или продукт'),
+                          hintStyle: const TextStyle(
+                            color: BrandColors.mutedOnDark,
+                          ),
+                          filled: true,
+                          fillColor: Colors.white.withValues(alpha: .07),
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            color: BrandColors.champagne,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: BorderSide(
+                              color: BrandColors.champagne.withValues(
+                                alpha: .45,
                               ),
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: const BorderSide(
+                              color: BrandColors.champagne,
+                              width: 1.5,
+                            ),
+                          ),
+                          suffixIcon: _query.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: context.tr('Очистить'),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _query = '');
+                                  },
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    color: BrandColors.champagneLight,
+                                  ),
+                                ),
+                        ),
+                        style: const TextStyle(
+                          color: BrandColors.champagneLight,
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: _filteredRecipes.isEmpty
-                        ? const Center(child: Text('Ничего не найдено'))
-                        : LayoutBuilder(
-                            builder: (context, constraints) {
-                              final columns = constraints.maxWidth >= 1100
-                                  ? 4
-                                  : constraints.maxWidth >= 760
-                                  ? 3
-                                  : constraints.maxWidth >= 520
-                                  ? 2
-                                  : 1;
-                              return GridView.builder(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  4,
-                                  16,
-                                  24,
+                    Expanded(
+                      child: _filteredRecipes.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'Ничего не найдено',
+                                style: TextStyle(
+                                  color: BrandColors.mutedOnDark,
                                 ),
-                                gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: columns,
-                                      crossAxisSpacing: 14,
-                                      mainAxisSpacing: 14,
-                                      childAspectRatio: columns == 1
-                                          ? 1.65
-                                          : .78,
+                              ),
+                            )
+                          : LayoutBuilder(
+                              builder: (context, constraints) {
+                                final columns = constraints.maxWidth >= 1100
+                                    ? 4
+                                    : constraints.maxWidth >= 760
+                                    ? 3
+                                    : constraints.maxWidth >= 520
+                                    ? 2
+                                    : 1;
+                                return _brandScrollbar(
+                                  GridView.builder(
+                                    controller: _scrollController,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      4,
+                                      30,
+                                      24,
                                     ),
-                                itemCount: _filteredRecipes.length,
-                                itemBuilder: (context, index) =>
-                                    _recipeCard(_filteredRecipes[index]),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
+                                    gridDelegate:
+                                        SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: columns,
+                                          crossAxisSpacing: 14,
+                                          mainAxisSpacing: 14,
+                                          childAspectRatio: columns == 1
+                                              ? 1.65
+                                              : .78,
+                                        ),
+                                    itemCount: _filteredRecipes.length,
+                                    itemBuilder: (context, index) =>
+                                        _recipeCard(_filteredRecipes[index]),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -165,6 +254,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
   Widget _recipeCard(Recipe recipe) {
     final image = RecipeImage.assetForName(recipe.name);
     return Card(
+      color: BrandColors.emeraldLight.withValues(alpha: .78),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: BrandColors.champagne.withValues(alpha: .35)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => Navigator.push(
@@ -180,8 +275,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
                 width: double.infinity,
                 child: image == null
                     ? const ColoredBox(
-                        color: Color(0xFFF5E9DF),
-                        child: Icon(Icons.restaurant_rounded, size: 52),
+                        color: BrandColors.emeraldLight,
+                        child: Icon(
+                          Icons.restaurant_rounded,
+                          size: 52,
+                          color: BrandColors.champagne,
+                        ),
                       )
                     : Image.asset(image, fit: BoxFit.cover),
               ),
@@ -197,8 +296,10 @@ class _RecipesScreenState extends State<RecipesScreen> {
                       recipe.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: BrandColors.champagneLight,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
@@ -233,8 +334,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                   : Icons.tune_rounded,
                               size: 17,
                               color: compatible
-                                  ? const Color(0xFF4F8A68)
-                                  : Theme.of(context).colorScheme.primary,
+                                  ? const Color(0xFF9EC5A5)
+                                  : BrandColors.champagne,
                             ),
                             const SizedBox(width: 6),
                             Expanded(
@@ -244,7 +345,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                     : 'Можно адаптировать',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: BrandColors.mutedOnDark),
                               ),
                             ),
                           ],
@@ -264,9 +366,13 @@ class _RecipesScreenState extends State<RecipesScreen> {
   Widget _metric(IconData icon, String text) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, size: 17),
+      Icon(icon, size: 17, color: BrandColors.champagne),
       const SizedBox(width: 4),
-      Text(text, style: Theme.of(context).textTheme.bodySmall),
+      Text(
+        text,
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: BrandColors.mutedOnDark),
+      ),
     ],
   );
 }

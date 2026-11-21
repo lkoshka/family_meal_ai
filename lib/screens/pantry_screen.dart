@@ -3,6 +3,7 @@ import 'package:family_meal_ai/localization/app_material.dart';
 import '../database/app_database.dart';
 import '../services/food_product_seeder.dart';
 import '../services/pantry_nutrition.dart';
+import '../theme/app_theme.dart';
 import '../widgets/catalog_product_picker.dart';
 
 class PantryScreen extends StatefulWidget {
@@ -16,6 +17,7 @@ class PantryScreen extends StatefulWidget {
 
 class _PantryScreenState extends State<PantryScreen> {
   final AppDatabase _database = AppDatabase();
+  final ScrollController _scrollController = ScrollController();
   Future<void>? _catalogFuture;
 
   List<PantryProduct> _products = [];
@@ -26,6 +28,38 @@ class _PantryScreenState extends State<PantryScreen> {
   void initState() {
     super.initState();
     _loadProducts();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Widget _brandScrollbar(Widget child) {
+    return ScrollbarTheme(
+      data: ScrollbarTheme.of(context).copyWith(
+        thumbColor: const WidgetStatePropertyAll(BrandColors.champagne),
+        trackColor: WidgetStatePropertyAll(
+          BrandColors.emeraldLight.withValues(alpha: .72),
+        ),
+        trackBorderColor: WidgetStatePropertyAll(
+          BrandColors.champagne.withValues(alpha: .38),
+        ),
+        thickness: const WidgetStatePropertyAll(10),
+        radius: const Radius.circular(12),
+      ),
+      child: Scrollbar(
+        controller: _scrollController,
+        thumbVisibility: true,
+        trackVisibility: true,
+        interactive: true,
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: child,
+        ),
+      ),
+    );
   }
 
   Future<void> _loadProducts() async {
@@ -263,13 +297,36 @@ class _PantryScreenState extends State<PantryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Продукты дома')),
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : _products.isEmpty
-            ? _buildEmptyState()
-            : _buildProductList(),
+      backgroundColor: BrandColors.emeraldDeep,
+      appBar: AppBar(
+        backgroundColor: BrandColors.emeraldDeep,
+        foregroundColor: BrandColors.champagneLight,
+        titleTextStyle: const TextStyle(
+          color: BrandColors.champagneLight,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+        ),
+        title: const Text('Покупки и запасы'),
+      ),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [BrandColors.emerald, BrandColors.emeraldDeep],
+          ),
+        ),
+        child: SafeArea(
+          child: _isLoading
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: BrandColors.champagne,
+                  ),
+                )
+              : _products.isEmpty
+              ? _buildEmptyState()
+              : _buildProductList(),
+        ),
       ),
     );
   }
@@ -281,21 +338,34 @@ class _PantryScreenState extends State<PantryScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text('🛒', style: TextStyle(fontSize: 60)),
+            const Icon(
+              Icons.inventory_2_outlined,
+              size: 60,
+              color: BrandColors.champagne,
+            ),
             const SizedBox(height: 16),
             const Text(
               'Продуктов пока нет',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: BrandColors.champagneLight,
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 8),
             const Text(
               'Добавьте продукты, которые сейчас есть дома. '
               'Они будут учитываться при планировании меню.',
               textAlign: TextAlign.center,
+              style: TextStyle(color: BrandColors.mutedOnDark),
             ),
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: _addProduct,
+              style: FilledButton.styleFrom(
+                backgroundColor: BrandColors.champagne,
+                foregroundColor: BrandColors.emeraldDeep,
+              ),
               icon: const Icon(Icons.add),
               label: const Text('Добавить продукт'),
             ),
@@ -309,58 +379,83 @@ class _PantryScreenState extends State<PantryScreen> {
     return Column(
       children: [
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: _products.length,
-            itemBuilder: (context, index) {
-              final product = _products[index];
-              final catalogProduct = _catalogProducts[product.id];
-              final displayName = catalogProduct == null
-                  ? product.name
-                  : AppTranslations.instance.localizedFoodName(
-                      name: catalogProduct.name,
-                      nameEn: catalogProduct.nameEn,
-                      locale: Localizations.localeOf(context),
-                    );
+          child: _brandScrollbar(
+            ListView.builder(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(16, 16, 30, 16),
+              itemCount: _products.length,
+              itemBuilder: (context, index) {
+                final product = _products[index];
+                final catalogProduct = _catalogProducts[product.id];
+                final displayName = catalogProduct == null
+                    ? product.name
+                    : AppTranslations.instance.localizedFoodName(
+                        name: catalogProduct.name,
+                        nameEn: catalogProduct.nameEn,
+                        locale: Localizations.localeOf(context),
+                      );
 
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.shopping_basket),
+                return Card(
+                  color: BrandColors.emeraldLight.withValues(alpha: .78),
+                  surfaceTintColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(
+                      color: BrandColors.champagne.withValues(alpha: .34),
+                    ),
                   ),
-                  title: Text(
-                    displayName,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('${product.amount} ${product.unit}'),
-                      if (catalogProduct != null)
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: BrandColors.champagne,
+                      foregroundColor: BrandColors.emeraldDeep,
+                      child: Icon(Icons.shopping_basket_outlined),
+                    ),
+                    title: Text(
+                      displayName,
+                      style: const TextStyle(
+                        color: BrandColors.champagneLight,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         Text(
-                          pantryNutritionLabel(
-                            amount: product.amount,
-                            unit: product.unit,
-                            savedWeightGrams: product.weightGrams,
-                            caloriesPer100g: catalogProduct.caloriesPer100g,
-                            proteinPer100g: catalogProduct.proteinPer100g,
-                            fatPer100g: catalogProduct.fatPer100g,
-                            carbsPer100g: catalogProduct.carbsPer100g,
+                          '${product.amount} ${product.unit}',
+                          style: const TextStyle(
+                            color: BrandColors.mutedOnDark,
                           ),
                         ),
-                    ],
+                        if (catalogProduct != null)
+                          Text(
+                            pantryNutritionLabel(
+                              amount: product.amount,
+                              unit: product.unit,
+                              savedWeightGrams: product.weightGrams,
+                              caloriesPer100g: catalogProduct.caloriesPer100g,
+                              proteinPer100g: catalogProduct.proteinPer100g,
+                              fatPer100g: catalogProduct.fatPer100g,
+                              carbsPer100g: catalogProduct.carbsPer100g,
+                            ),
+                            style: const TextStyle(
+                              color: BrandColors.mutedOnDark,
+                            ),
+                          ),
+                      ],
+                    ),
+                    trailing: IconButton(
+                      color: BrandColors.champagne,
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () {
+                        _removeProduct(product.id);
+                      },
+                    ),
                   ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () {
-                      _removeProduct(product.id);
-                    },
-                  ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
         Padding(
@@ -369,6 +464,10 @@ class _PantryScreenState extends State<PantryScreen> {
             width: double.infinity,
             child: FilledButton.icon(
               onPressed: _addProduct,
+              style: FilledButton.styleFrom(
+                backgroundColor: BrandColors.champagne,
+                foregroundColor: BrandColors.emeraldDeep,
+              ),
               icon: const Icon(Icons.add),
               label: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
