@@ -38,6 +38,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
   }
 
   Widget _brandScrollbar(Widget child) {
+    final persistent = AppBreakpoints.showsPersistentScrollbar(context);
     return ScrollbarTheme(
       data: ScrollbarTheme.of(context).copyWith(
         thumbColor: const WidgetStatePropertyAll(BrandColors.champagne),
@@ -47,14 +48,14 @@ class _RecipesScreenState extends State<RecipesScreen> {
         trackBorderColor: WidgetStatePropertyAll(
           BrandColors.champagne.withValues(alpha: .38),
         ),
-        thickness: const WidgetStatePropertyAll(10),
+        thickness: WidgetStatePropertyAll(persistent ? 10 : 5),
         radius: const Radius.circular(12),
       ),
       child: Scrollbar(
         controller: _scrollController,
-        thumbVisibility: true,
-        trackVisibility: true,
-        interactive: true,
+        thumbVisibility: persistent,
+        trackVisibility: persistent,
+        interactive: persistent,
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: child,
@@ -221,10 +222,14 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                 return _brandScrollbar(
                                   GridView.builder(
                                     controller: _scrollController,
-                                    padding: const EdgeInsets.fromLTRB(
+                                    padding: EdgeInsets.fromLTRB(
                                       16,
                                       4,
-                                      30,
+                                      AppBreakpoints.showsPersistentScrollbar(
+                                            context,
+                                          )
+                                          ? 30
+                                          : 16,
                                       24,
                                     ),
                                     gridDelegate:
@@ -233,7 +238,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                           crossAxisSpacing: 14,
                                           mainAxisSpacing: 14,
                                           childAspectRatio: columns == 1
-                                              ? 1.65
+                                              ? 1.08
                                               : .78,
                                         ),
                                     itemCount: _filteredRecipes.length,

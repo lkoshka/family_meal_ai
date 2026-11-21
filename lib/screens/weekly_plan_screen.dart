@@ -59,6 +59,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     required ScrollController controller,
     required Widget child,
   }) {
+    final persistent = AppBreakpoints.showsPersistentScrollbar(context);
     return ScrollbarTheme(
       data: ScrollbarTheme.of(context).copyWith(
         thumbColor: const WidgetStatePropertyAll(BrandColors.champagne),
@@ -68,14 +69,14 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         trackBorderColor: WidgetStatePropertyAll(
           BrandColors.champagne.withValues(alpha: .38),
         ),
-        thickness: const WidgetStatePropertyAll(10),
+        thickness: WidgetStatePropertyAll(persistent ? 10 : 5),
         radius: const Radius.circular(12),
       ),
       child: Scrollbar(
         controller: controller,
-        thumbVisibility: true,
-        trackVisibility: true,
-        interactive: true,
+        thumbVisibility: persistent,
+        trackVisibility: persistent,
+        interactive: persistent,
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: child,
@@ -1075,10 +1076,14 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                 return rankById[left.id]!.compareTo(rankById[right.id]!);
               });
           return AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 24,
+            ),
             title: Text('${meal.title}: выбрать рецепт'),
             content: SizedBox(
-              width: 500,
-              height: 440,
+              width: double.maxFinite,
+              height: MediaQuery.sizeOf(context).height < 720 ? 340 : 440,
               child: Column(
                 children: [
                   TextField(
@@ -1453,10 +1458,14 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           title: const Text('Кто какие приёмы пищи ест'),
           content: SizedBox(
-            width: 520,
-            height: 460,
+            width: double.maxFinite,
+            height: MediaQuery.sizeOf(context).height < 720 ? 350 : 460,
             child: ListView(
               children: [
                 const Text(
@@ -2241,10 +2250,14 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                     .toList()
                   ..sort();
             return AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 24,
+              ),
               title: Text('Замена для ${member.name}'),
               content: SizedBox(
                 width: double.maxFinite,
-                height: 420,
+                height: MediaQuery.sizeOf(context).height < 720 ? 330 : 420,
                 child: Column(
                   children: [
                     TextField(

@@ -335,6 +335,17 @@ class BrandedPageBackground extends StatelessWidget {
   }
 }
 
+abstract final class AppBreakpoints {
+  static const double phone = 600;
+  static const double persistentScrollbar = 700;
+
+  static bool isPhone(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < phone;
+
+  static bool showsPersistentScrollbar(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= persistentScrollbar;
+}
+
 class BrandedSingleChildScrollView extends StatefulWidget {
   const BrandedSingleChildScrollView({
     super.key,
@@ -362,6 +373,7 @@ class _BrandedSingleChildScrollViewState
 
   @override
   Widget build(BuildContext context) {
+    final persistent = AppBreakpoints.showsPersistentScrollbar(context);
     return ScrollbarTheme(
       data: ScrollbarTheme.of(context).copyWith(
         thumbColor: const WidgetStatePropertyAll(BrandColors.champagne),
@@ -369,14 +381,14 @@ class _BrandedSingleChildScrollViewState
         trackBorderColor: WidgetStatePropertyAll(
           BrandColors.champagne.withValues(alpha: .38),
         ),
-        thickness: const WidgetStatePropertyAll(10),
+        thickness: WidgetStatePropertyAll(persistent ? 10 : 5),
         radius: const Radius.circular(12),
       ),
       child: Scrollbar(
         controller: _controller,
-        thumbVisibility: true,
-        trackVisibility: true,
-        interactive: true,
+        thumbVisibility: persistent,
+        trackVisibility: persistent,
+        interactive: persistent,
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: SingleChildScrollView(
@@ -411,6 +423,7 @@ class _BrandedScrollViewState extends State<BrandedScrollView> {
 
   @override
   Widget build(BuildContext context) {
+    final persistent = AppBreakpoints.showsPersistentScrollbar(context);
     return ScrollbarTheme(
       data: ScrollbarTheme.of(context).copyWith(
         thumbColor: const WidgetStatePropertyAll(BrandColors.champagne),
@@ -418,14 +431,14 @@ class _BrandedScrollViewState extends State<BrandedScrollView> {
         trackBorderColor: WidgetStatePropertyAll(
           BrandColors.champagne.withValues(alpha: .38),
         ),
-        thickness: const WidgetStatePropertyAll(10),
+        thickness: WidgetStatePropertyAll(persistent ? 10 : 5),
         radius: const Radius.circular(12),
       ),
       child: Scrollbar(
         controller: _controller,
-        thumbVisibility: true,
-        trackVisibility: true,
-        interactive: true,
+        thumbVisibility: persistent,
+        trackVisibility: persistent,
+        interactive: persistent,
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: widget.builder(context, _controller),
@@ -440,20 +453,25 @@ class ResponsivePage extends StatelessWidget {
     super.key,
     required this.child,
     this.maxWidth = 1040,
-    this.padding = const EdgeInsets.fromLTRB(18, 12, 18, 28),
+    this.padding,
   });
 
   final Widget child;
   final double maxWidth;
-  final EdgeInsets padding;
+  final EdgeInsets? padding;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedPadding =
+        padding ??
+        (AppBreakpoints.isPhone(context)
+            ? const EdgeInsets.fromLTRB(14, 10, 14, 24)
+            : const EdgeInsets.fromLTRB(18, 12, 18, 28));
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
-        child: Padding(padding: padding, child: child),
+        child: Padding(padding: resolvedPadding, child: child),
       ),
     );
   }

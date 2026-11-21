@@ -34,6 +34,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   }
 
   Widget _brandScrollbar(Widget child) {
+    final persistent = AppBreakpoints.showsPersistentScrollbar(context);
     return ScrollbarTheme(
       data: ScrollbarTheme.of(context).copyWith(
         thumbColor: const WidgetStatePropertyAll(BrandColors.champagne),
@@ -43,14 +44,14 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         trackBorderColor: WidgetStatePropertyAll(
           BrandColors.champagne.withValues(alpha: .38),
         ),
-        thickness: const WidgetStatePropertyAll(10),
+        thickness: WidgetStatePropertyAll(persistent ? 10 : 5),
         radius: const Radius.circular(12),
       ),
       child: Scrollbar(
         controller: _scrollController,
-        thumbVisibility: true,
-        trackVisibility: true,
-        interactive: true,
+        thumbVisibility: persistent,
+        trackVisibility: persistent,
+        interactive: persistent,
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: child,
@@ -76,6 +77,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   Widget build(BuildContext context) {
     final recipe = widget.recipe;
     final image = RecipeImage.assetForName(recipe.name);
+    final compact = AppBreakpoints.isPhone(context);
 
     final calculatedNutrition = RecipeNutritionCalculator.calculatePerServing(
       _ingredients,
@@ -124,14 +126,16 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               child: _brandScrollbar(
                 ResponsivePage(
                   maxWidth: 900,
-                  padding: const EdgeInsets.fromLTRB(20, 18, 34, 40),
+                  padding: compact
+                      ? const EdgeInsets.fromLTRB(12, 10, 12, 28)
+                      : const EdgeInsets.fromLTRB(20, 18, 34, 40),
                   child: SingleChildScrollView(
                     controller: _scrollController,
                     child: Container(
-                      padding: const EdgeInsets.all(22),
+                      padding: EdgeInsets.all(compact ? 16 : 22),
                       decoration: BoxDecoration(
                         color: BrandColors.emeraldLight.withValues(alpha: .62),
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(compact ? 22 : 28),
                         border: Border.all(
                           color: BrandColors.champagne.withValues(alpha: .34),
                         ),
@@ -158,9 +162,9 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                           const SizedBox(height: 24),
                           Text(
                             recipe.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: BrandColors.champagneLight,
-                              fontSize: 28,
+                              fontSize: compact ? 24 : 28,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -211,10 +215,12 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                               children: [
                                 const Icon(Icons.schedule, size: 20),
                                 const SizedBox(width: 8),
-                                Text(
-                                  'Время приготовления: ${recipe.prepMinutes} мин',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
+                                Flexible(
+                                  child: Text(
+                                    'Время приготовления: ${recipe.prepMinutes} мин',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ],

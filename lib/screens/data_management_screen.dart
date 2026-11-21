@@ -103,9 +103,13 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
       builder: (dialogContext) => Theme(
         data: AppTheme.brandDark(dialogContext),
         child: AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           title: const Text('Вставьте резервную копию'),
           content: SizedBox(
-            width: 620,
+            width: double.maxFinite,
             child: TextField(
               controller: controller,
               minLines: 8,

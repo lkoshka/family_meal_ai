@@ -37,6 +37,7 @@ class _PantryScreenState extends State<PantryScreen> {
   }
 
   Widget _brandScrollbar(Widget child) {
+    final persistent = AppBreakpoints.showsPersistentScrollbar(context);
     return ScrollbarTheme(
       data: ScrollbarTheme.of(context).copyWith(
         thumbColor: const WidgetStatePropertyAll(BrandColors.champagne),
@@ -46,14 +47,14 @@ class _PantryScreenState extends State<PantryScreen> {
         trackBorderColor: WidgetStatePropertyAll(
           BrandColors.champagne.withValues(alpha: .38),
         ),
-        thickness: const WidgetStatePropertyAll(10),
+        thickness: WidgetStatePropertyAll(persistent ? 10 : 5),
         radius: const Radius.circular(12),
       ),
       child: Scrollbar(
         controller: _scrollController,
-        thumbVisibility: true,
-        trackVisibility: true,
-        interactive: true,
+        thumbVisibility: persistent,
+        trackVisibility: persistent,
+        interactive: persistent,
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: child,
@@ -109,9 +110,13 @@ class _PantryScreenState extends State<PantryScreen> {
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
             return AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 24,
+              ),
               title: const Text('Добавить продукт'),
               content: SizedBox(
-                width: 420,
+                width: double.maxFinite,
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -382,7 +387,12 @@ class _PantryScreenState extends State<PantryScreen> {
           child: _brandScrollbar(
             ListView.builder(
               controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(16, 16, 30, 16),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                AppBreakpoints.showsPersistentScrollbar(context) ? 30 : 16,
+                16,
+              ),
               itemCount: _products.length,
               itemBuilder: (context, index) {
                 final product = _products[index];

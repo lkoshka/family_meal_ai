@@ -7,6 +7,10 @@ import 'package:family_meal_ai/widgets/catalog_product_picker.dart';
 
 void main() {
   testWidgets('suggestions fit inside the add product dialog', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final database = AppDatabase.forTesting(NativeDatabase.memory());
     final controller = TextEditingController();
     await database.addFoodProduct(
@@ -29,9 +33,13 @@ void main() {
               onPressed: () => showDialog<void>(
                 context: context,
                 builder: (context) => AlertDialog(
+                  insetPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 24,
+                  ),
                   title: const Text('Добавить продукт'),
                   content: SizedBox(
-                    width: 420,
+                    width: double.maxFinite,
                     child: SingleChildScrollView(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
