@@ -1,6 +1,7 @@
 import 'package:family_meal_ai/localization/app_material.dart';
 
 import '../database/app_database.dart';
+import '../services/app_backup_service.dart';
 import '../theme/app_theme.dart';
 import 'family_summary_screen.dart';
 import 'member_profile_screen.dart';
@@ -22,6 +23,7 @@ class FamilyMembersScreen extends StatefulWidget {
 
 class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
   final AppDatabase _database = AppDatabase();
+  final AppBackupService _backup = AppBackupService();
 
   List<FamilyMember> _members = [];
   bool _isLoading = true;
@@ -169,6 +171,10 @@ class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
       return;
     }
 
+    await _backup.removeMemberLocalData(
+      familyId: widget.familyId,
+      memberId: member.id,
+    );
     await _database.deleteFamilyMember(member.id);
 
     if (!mounted) {

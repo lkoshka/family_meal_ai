@@ -1,11 +1,14 @@
 import 'package:family_meal_ai/localization/app_material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'database/app_database.dart';
 import 'localization/app_locale_controller.dart';
 import 'localization/language_menu_button.dart';
 import 'screens/create_family_screen.dart';
+import 'screens/data_management_screen.dart';
 import 'screens/family_summary_screen.dart';
+import 'services/app_backup_service.dart';
 import 'services/food_product_seeder.dart';
 import 'services/offline_recipe_seeder.dart';
 import 'services/recipe_seeder.dart';
@@ -62,25 +65,33 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen> {
   final AppDatabase _database = AppDatabase();
 
-  Family? _existingFamily;
+  List<Family> _families = const [];
+  int? _lastFamilyId;
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadExistingFamily();
+    _loadFamilies();
   }
 
-  Future<void> _loadExistingFamily() async {
+  Future<void> _loadFamilies() async {
     try {
-      final family = await _database.getFirstFamily();
+      final families = await _database.getAllFamilies();
+      final preferences = await SharedPreferences.getInstance();
+      final lastFamilyId = preferences.getInt(
+        AppBackupService.lastFamilyPreferenceKey,
+      );
 
       if (!mounted) {
         return;
       }
 
       setState(() {
-        _existingFamily = family;
+        _families = families;
+        _lastFamilyId = families.any((family) => family.id == lastFamilyId)
+            ? lastFamilyId
+            : null;
         _isLoading = false;
       });
     } catch (e) {
@@ -98,27 +109,38 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
-  void _createFamily() {
-    Navigator.push(
+  Future<void> _createFamily() async {
+    await Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const CreateFamilyScreen()),
     );
+    if (mounted) await _loadFamilies();
   }
 
-  void _openExistingFamily() {
-    final family = _existingFamily;
-
-    if (family == null) {
-      return;
-    }
-
-    Navigator.push(
+  Future<void> _openFamily(Family family) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt(
+      AppBackupService.lastFamilyPreferenceKey,
+      family.id,
+    );
+    if (!mounted) return;
+    setState(() => _lastFamilyId = family.id);
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) =>
             FamilySummaryScreen(familyId: family.id, familyName: family.name),
       ),
     );
+    if (mounted) await _loadFamilies();
+  }
+
+  Future<void> _openDataManagement() async {
+    final restored = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const DataManagementScreen()),
+    );
+    if (restored == true && mounted) await _loadFamilies();
   }
 
   @override
@@ -148,9 +170,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       final wide = constraints.maxWidth >= 780;
                       final copy = _WelcomeCopy(
                         isLoading: _isLoading,
-                        family: _existingFamily,
-                        onContinue: _openExistingFamily,
+                        families: _families,
+                        lastFamilyId: _lastFamilyId,
+                        onOpen: _openFamily,
                         onCreate: _createFamily,
+                        onDataManagement: _openDataManagement,
                       );
 
                       if (!wide) {
@@ -206,15 +230,19 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 class _WelcomeCopy extends StatelessWidget {
   const _WelcomeCopy({
     required this.isLoading,
-    required this.family,
-    required this.onContinue,
+    required this.families,
+    required this.lastFamilyId,
+    required this.onOpen,
     required this.onCreate,
+    required this.onDataManagement,
   });
 
   final bool isLoading;
-  final Family? family;
-  final VoidCallback onContinue;
+  final List<Family> families;
+  final int? lastFamilyId;
+  final ValueChanged<Family> onOpen;
   final VoidCallback onCreate;
+  final VoidCallback onDataManagement;
 
   @override
   Widget build(BuildContext context) {
@@ -279,9 +307,11 @@ class _WelcomeCopy extends StatelessWidget {
           )
         else
           _WelcomeActions(
-            family: family,
-            onContinue: onContinue,
+            families: families,
+            lastFamilyId: lastFamilyId,
+            onOpen: onOpen,
             onCreate: onCreate,
+            onDataManagement: onDataManagement,
           ),
       ],
     );
@@ -290,29 +320,27 @@ class _WelcomeCopy extends StatelessWidget {
 
 class _WelcomeActions extends StatelessWidget {
   const _WelcomeActions({
-    required this.family,
-    required this.onContinue,
+    required this.families,
+    required this.lastFamilyId,
+    required this.onOpen,
     required this.onCreate,
+    required this.onDataManagement,
   });
 
-  final Family? family;
-  final VoidCallback onContinue;
+  final List<Family> families;
+  final int? lastFamilyId;
+  final ValueChanged<Family> onOpen;
   final VoidCallback onCreate;
+  final VoidCallback onDataManagement;
 
   @override
   Widget build(BuildContext context) {
-    final openButton = family == null
-        ? null
-        : FilledButton.icon(
-            onPressed: onContinue,
-            style: FilledButton.styleFrom(
-              backgroundColor: BrandColors.champagne,
-              foregroundColor: BrandColors.emeraldDeep,
-              side: const BorderSide(color: BrandColors.champagneLight),
-            ),
-            icon: const Icon(Icons.arrow_forward_rounded),
-            label: Text('Открыть меню семьи «${family!.name}»'),
-          );
+    final orderedFamilies = [...families]
+      ..sort((left, right) {
+        if (left.id == lastFamilyId) return -1;
+        if (right.id == lastFamilyId) return 1;
+        return left.id.compareTo(right.id);
+      });
     final createButton = OutlinedButton.icon(
       onPressed: onCreate,
       style: OutlinedButton.styleFrom(
@@ -320,29 +348,147 @@ class _WelcomeActions extends StatelessWidget {
         side: BorderSide(color: BrandColors.champagne.withValues(alpha: 0.65)),
       ),
       icon: const Icon(Icons.group_add_outlined),
-      label: Text(family == null ? 'Создать семью' : 'Новая семья'),
+      label: Text(families.isEmpty ? 'Создать семью' : 'Новая семья'),
+    );
+    final backupButton = OutlinedButton.icon(
+      onPressed: onDataManagement,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: BrandColors.champagneLight,
+        side: BorderSide(color: BrandColors.champagne.withValues(alpha: 0.42)),
+      ),
+      icon: const Icon(Icons.shield_outlined),
+      label: const Text('Резервная копия'),
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (openButton != null && constraints.maxWidth >= 500) {
-          return Row(
-            children: [
-              Expanded(flex: 3, child: openButton),
-              const SizedBox(width: 12),
-              Expanded(flex: 2, child: createButton),
-            ],
-          );
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (openButton != null) ...[openButton, const SizedBox(height: 10)],
-            createButton,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (orderedFamilies.isNotEmpty) ...[
+          const Text(
+            'ВАШИ СЕМЬИ',
+            style: TextStyle(
+              color: BrandColors.champagne,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              letterSpacing: .8,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (final family in orderedFamilies) ...[
+            _FamilyChoiceCard(
+              family: family,
+              isLastOpened: family.id == lastFamilyId,
+              onTap: () => onOpen(family),
+            ),
+            const SizedBox(height: 10),
           ],
-        );
-      },
+          const SizedBox(height: 4),
+        ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 500) {
+              return Row(
+                children: [
+                  Expanded(child: createButton),
+                  const SizedBox(width: 10),
+                  Expanded(child: backupButton),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                createButton,
+                const SizedBox(height: 10),
+                backupButton,
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _FamilyChoiceCard extends StatelessWidget {
+  const _FamilyChoiceCard({
+    required this.family,
+    required this.isLastOpened,
+    required this.onTap,
+  });
+
+  final Family family;
+  final bool isLastOpened;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: isLastOpened
+                ? BrandColors.champagne.withValues(alpha: .13)
+                : Colors.white.withValues(alpha: .055),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: BrandColors.champagne.withValues(
+                alpha: isLastOpened ? .62 : .28,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: BrandColors.champagne.withValues(alpha: .14),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.home_rounded,
+                  color: BrandColors.champagne,
+                ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      family.name,
+                      style: const TextStyle(
+                        color: BrandColors.champagneLight,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (isLastOpened) ...[
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Последняя открытая',
+                        style: TextStyle(
+                          color: BrandColors.mutedOnDark,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                color: BrandColors.champagne,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

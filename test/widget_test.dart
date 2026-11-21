@@ -3,12 +3,14 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:family_meal_ai/database/app_database.dart';
 import 'package:family_meal_ai/main.dart';
 
 void main() {
   testWidgets('Family Meal AI запускается', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
     final pathProviderChannel = const MethodChannel(
       'plugins.flutter.io/path_provider',
     );

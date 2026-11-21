@@ -1,6 +1,8 @@
 import 'package:family_meal_ai/localization/app_material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/app_database.dart';
+import '../services/app_backup_service.dart';
 import '../theme/app_theme.dart';
 import 'family_members_screen.dart';
 
@@ -40,6 +42,11 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
 
     try {
       final familyId = await _database.createFamily(familyName);
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setInt(
+        AppBackupService.lastFamilyPreferenceKey,
+        familyId,
+      );
 
       if (!mounted) {
         return;
