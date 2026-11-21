@@ -32,6 +32,132 @@ abstract final class AppColors {
 }
 
 abstract final class AppTheme {
+  static ThemeData brandDark(BuildContext context) {
+    final base = Theme.of(context);
+    final scheme = base.colorScheme.copyWith(
+      primary: BrandColors.champagne,
+      onPrimary: BrandColors.emeraldDeep,
+      primaryContainer: BrandColors.emeraldLight,
+      onPrimaryContainer: BrandColors.champagneLight,
+      secondary: BrandColors.champagne,
+      onSecondary: BrandColors.emeraldDeep,
+      surface: BrandColors.emeraldLight,
+      onSurface: BrandColors.champagneLight,
+      onSurfaceVariant: BrandColors.mutedOnDark,
+      outline: BrandColors.champagne,
+      outlineVariant: const Color(0xFF3F6B5D),
+    );
+
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(17),
+      borderSide: BorderSide(
+        color: BrandColors.champagne.withValues(alpha: .52),
+      ),
+    );
+
+    return base.copyWith(
+      colorScheme: scheme,
+      scaffoldBackgroundColor: BrandColors.emeraldDeep,
+      textTheme: base.textTheme.apply(
+        bodyColor: BrandColors.champagneLight,
+        displayColor: BrandColors.champagneLight,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: BrandColors.emeraldDeep,
+        foregroundColor: BrandColors.champagneLight,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleTextStyle: TextStyle(
+          color: BrandColors.champagneLight,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: BrandColors.emeraldLight.withValues(alpha: .82),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: BrandColors.champagne.withValues(alpha: .36)),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: .08),
+        labelStyle: const TextStyle(color: BrandColors.mutedOnDark),
+        hintStyle: TextStyle(
+          color: BrandColors.mutedOnDark.withValues(alpha: .72),
+        ),
+        prefixIconColor: BrandColors.champagne,
+        suffixIconColor: BrandColors.champagne,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
+        border: fieldBorder,
+        enabledBorder: fieldBorder,
+        focusedBorder: fieldBorder.copyWith(
+          borderSide: const BorderSide(
+            color: BrandColors.champagne,
+            width: 1.6,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: BrandColors.champagne,
+          foregroundColor: BrandColors.emeraldDeep,
+          disabledBackgroundColor: BrandColors.champagne.withValues(alpha: .3),
+          disabledForegroundColor: BrandColors.emeraldDeep.withValues(
+            alpha: .55,
+          ),
+          minimumSize: const Size(0, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(17),
+          ),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: BrandColors.champagneLight,
+          side: BorderSide(color: BrandColors.champagne.withValues(alpha: .58)),
+          minimumSize: const Size(0, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(17),
+          ),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: BrandColors.champagne),
+      ),
+      iconTheme: const IconThemeData(color: BrandColors.champagne),
+      listTileTheme: const ListTileThemeData(
+        iconColor: BrandColors.champagne,
+        textColor: BrandColors.champagneLight,
+      ),
+      radioTheme: const RadioThemeData(
+        fillColor: WidgetStatePropertyAll(BrandColors.champagne),
+      ),
+      checkboxTheme: const CheckboxThemeData(
+        fillColor: WidgetStatePropertyAll(BrandColors.champagne),
+        checkColor: WidgetStatePropertyAll(BrandColors.emeraldDeep),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: BrandColors.champagne,
+        linearTrackColor: Color(0xFF174C3D),
+      ),
+      dividerTheme: DividerThemeData(
+        color: BrandColors.champagne.withValues(alpha: .22),
+      ),
+    );
+  }
+
   static ThemeData get light {
     const scheme = ColorScheme.light(
       primary: AppColors.coral,
@@ -184,6 +310,126 @@ abstract final class AppTheme {
         indicatorColor: AppColors.coral,
         dividerColor: AppColors.line,
         labelStyle: TextStyle(fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+}
+
+class BrandedPageBackground extends StatelessWidget {
+  const BrandedPageBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [BrandColors.emerald, BrandColors.emeraldDeep],
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class BrandedSingleChildScrollView extends StatefulWidget {
+  const BrandedSingleChildScrollView({
+    super.key,
+    required this.child,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  State<BrandedSingleChildScrollView> createState() =>
+      _BrandedSingleChildScrollViewState();
+}
+
+class _BrandedSingleChildScrollViewState
+    extends State<BrandedSingleChildScrollView> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScrollbarTheme(
+      data: ScrollbarTheme.of(context).copyWith(
+        thumbColor: const WidgetStatePropertyAll(BrandColors.champagne),
+        trackColor: const WidgetStatePropertyAll(Color(0xFF174C3D)),
+        trackBorderColor: WidgetStatePropertyAll(
+          BrandColors.champagne.withValues(alpha: .38),
+        ),
+        thickness: const WidgetStatePropertyAll(10),
+        radius: const Radius.circular(12),
+      ),
+      child: Scrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        trackVisibility: true,
+        interactive: true,
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: SingleChildScrollView(
+            controller: _controller,
+            padding: widget.padding,
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BrandedScrollView extends StatefulWidget {
+  const BrandedScrollView({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, ScrollController controller)
+  builder;
+
+  @override
+  State<BrandedScrollView> createState() => _BrandedScrollViewState();
+}
+
+class _BrandedScrollViewState extends State<BrandedScrollView> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScrollbarTheme(
+      data: ScrollbarTheme.of(context).copyWith(
+        thumbColor: const WidgetStatePropertyAll(BrandColors.champagne),
+        trackColor: const WidgetStatePropertyAll(Color(0xFF174C3D)),
+        trackBorderColor: WidgetStatePropertyAll(
+          BrandColors.champagne.withValues(alpha: .38),
+        ),
+        thickness: const WidgetStatePropertyAll(10),
+        radius: const Radius.circular(12),
+      ),
+      child: Scrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        trackVisibility: true,
+        interactive: true,
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: widget.builder(context, _controller),
+        ),
       ),
     );
   }

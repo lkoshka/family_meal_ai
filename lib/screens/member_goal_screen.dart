@@ -3,6 +3,7 @@ import 'package:family_meal_ai/localization/app_material.dart';
 import '../database/app_database.dart' as db;
 import '../models/family_member.dart';
 import '../services/profile_change_tracker.dart';
+import '../theme/app_theme.dart';
 import 'member_activity_screen.dart';
 
 class MemberGoalScreen extends StatefulWidget {
@@ -165,92 +166,108 @@ class _MemberGoalScreenState extends State<MemberGoalScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.member.name)),
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '🎯 Цель питания',
-                      style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Выберите цель для ${widget.member.name}.',
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                    const SizedBox(height: 20),
-                    Expanded(
-                      child: RadioGroup<String>(
-                        groupValue: _selectedGoal,
-                        onChanged: (value) {
-                          setState(() {
-                            _selectedGoal = value;
-                          });
-                        },
-                        child: ListView.builder(
-                          itemCount: _goals.length,
-                          itemBuilder: (context, index) {
-                            final goal = _goals[index];
-                            final selected = _selectedGoal == goal['value'];
+    return Theme(
+      data: AppTheme.brandDark(context),
+      child: Scaffold(
+        appBar: AppBar(title: Text(widget.member.name)),
+        body: BrandedPageBackground(
+          child: SafeArea(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '🎯 Цель питания',
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Выберите цель для ${widget.member.name}.',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        const SizedBox(height: 20),
+                        Expanded(
+                          child: RadioGroup<String>(
+                            groupValue: _selectedGoal,
+                            onChanged: (value) {
+                              setState(() {
+                                _selectedGoal = value;
+                              });
+                            },
+                            child: BrandedScrollView(
+                              builder: (context, controller) =>
+                                  ListView.builder(
+                                    controller: controller,
+                                    itemCount: _goals.length,
+                                    itemBuilder: (context, index) {
+                                      final goal = _goals[index];
+                                      final selected =
+                                          _selectedGoal == goal['value'];
 
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                leading: Text(
-                                  goal['icon']!,
-                                  style: const TextStyle(fontSize: 28),
-                                ),
-                                title: Text(
-                                  goal['title']!,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
+                                      return Card(
+                                        margin: const EdgeInsets.only(
+                                          bottom: 10,
+                                        ),
+                                        child: ListTile(
+                                          leading: Text(
+                                            goal['icon']!,
+                                            style: const TextStyle(
+                                              fontSize: 28,
+                                            ),
+                                          ),
+                                          title: Text(
+                                            goal['title']!,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          subtitle: Text(goal['subtitle']!),
+                                          trailing: Radio<String>(
+                                            value: goal['value']!,
+                                          ),
+                                          selected: selected,
+                                          onTap: () {
+                                            setState(() {
+                                              _selectedGoal = goal['value'];
+                                            });
+                                          },
+                                        ),
+                                      );
+                                    },
                                   ),
-                                ),
-                                subtitle: Text(goal['subtitle']!),
-                                trailing: Radio<String>(value: goal['value']!),
-                                selected: selected,
-                                onTap: () {
-                                  setState(() {
-                                    _selectedGoal = goal['value'];
-                                  });
-                                },
-                              ),
-                            );
-                          },
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _isSaving ? null : _continue,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          child: _isSaving
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text(
-                                  'Сохранить и продолжить',
-                                  style: TextStyle(fontSize: 18),
-                                ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _isSaving ? null : _continue,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              child: _isSaving
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Сохранить и продолжить',
+                                      style: TextStyle(fontSize: 18),
+                                    ),
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+          ),
+        ),
       ),
     );
   }

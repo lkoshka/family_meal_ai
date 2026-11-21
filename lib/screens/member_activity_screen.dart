@@ -3,6 +3,7 @@ import 'package:family_meal_ai/localization/app_material.dart';
 import '../database/app_database.dart' as db;
 import '../models/family_member.dart';
 import '../services/profile_change_tracker.dart';
+import '../theme/app_theme.dart';
 import 'member_food_preferences_screen.dart';
 
 class MemberActivityScreen extends StatefulWidget {
@@ -178,96 +179,111 @@ class _MemberActivityScreenState extends State<MemberActivityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.member.name)),
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '🏃 Активность',
-                      style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Как обычно проходит физическая активность?',
-                      style: TextStyle(fontSize: 16),
-                    ),
-                    const SizedBox(height: 20),
-                    Expanded(
-                      child: RadioGroup<String>(
-                        groupValue: _selectedActivity,
-                        onChanged: (value) {
-                          setState(() {
-                            _selectedActivity = value;
-                          });
-                        },
-                        child: ListView.builder(
-                          itemCount: _activities.length,
-                          itemBuilder: (context, index) {
-                            final activity = _activities[index];
-
-                            final selected =
-                                _selectedActivity == activity['value'];
-
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                leading: Text(
-                                  activity['icon']!,
-                                  style: const TextStyle(fontSize: 28),
-                                ),
-                                title: Text(
-                                  activity['title']!,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                subtitle: Text(activity['subtitle']!),
-                                trailing: Radio<String>(
-                                  value: activity['value']!,
-                                ),
-                                selected: selected,
-                                onTap: () {
-                                  setState(() {
-                                    _selectedActivity = activity['value'];
-                                  });
-                                },
-                              ),
-                            );
-                          },
+    return Theme(
+      data: AppTheme.brandDark(context),
+      child: Scaffold(
+        appBar: AppBar(title: Text(widget.member.name)),
+        body: BrandedPageBackground(
+          child: SafeArea(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '🏃 Активность',
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _isSaving ? null : _continue,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          child: _isSaving
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text(
-                                  'Сохранить и продолжить',
-                                  style: TextStyle(fontSize: 18),
-                                ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Как обычно проходит физическая активность?',
+                          style: TextStyle(fontSize: 16),
                         ),
-                      ),
+                        const SizedBox(height: 20),
+                        Expanded(
+                          child: RadioGroup<String>(
+                            groupValue: _selectedActivity,
+                            onChanged: (value) {
+                              setState(() {
+                                _selectedActivity = value;
+                              });
+                            },
+                            child: BrandedScrollView(
+                              builder: (context, controller) =>
+                                  ListView.builder(
+                                    controller: controller,
+                                    itemCount: _activities.length,
+                                    itemBuilder: (context, index) {
+                                      final activity = _activities[index];
+
+                                      final selected =
+                                          _selectedActivity ==
+                                          activity['value'];
+
+                                      return Card(
+                                        margin: const EdgeInsets.only(
+                                          bottom: 10,
+                                        ),
+                                        child: ListTile(
+                                          leading: Text(
+                                            activity['icon']!,
+                                            style: const TextStyle(
+                                              fontSize: 28,
+                                            ),
+                                          ),
+                                          title: Text(
+                                            activity['title']!,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          subtitle: Text(activity['subtitle']!),
+                                          trailing: Radio<String>(
+                                            value: activity['value']!,
+                                          ),
+                                          selected: selected,
+                                          onTap: () {
+                                            setState(() {
+                                              _selectedActivity =
+                                                  activity['value'];
+                                            });
+                                          },
+                                        ),
+                                      );
+                                    },
+                                  ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _isSaving ? null : _continue,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              child: _isSaving
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Сохранить и продолжить',
+                                      style: TextStyle(fontSize: 18),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+          ),
+        ),
       ),
     );
   }

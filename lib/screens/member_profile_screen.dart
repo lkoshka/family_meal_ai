@@ -3,6 +3,7 @@ import 'package:family_meal_ai/localization/app_material.dart';
 import '../database/app_database.dart';
 import '../models/family_member.dart' as model;
 import '../services/profile_change_tracker.dart';
+import '../theme/app_theme.dart';
 import 'member_goal_screen.dart';
 
 class MemberProfileScreen extends StatefulWidget {
@@ -195,195 +196,206 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Редактировать профиль')),
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Form(
-                key: _formKey,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Профиль ${widget.memberName}',
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Введите данные участника семьи.',
-                        style: TextStyle(fontSize: 16),
-                      ),
-                      const SizedBox(height: 32),
-
-                      TextFormField(
-                        controller: _nameController,
-                        autofocus: false,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: InputDecoration(
-                          labelText: context.tr('Имя'),
-                          prefixIcon: const Icon(Icons.person_outline),
-                          border: const OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          final name = value?.trim() ?? '';
-                          if (name.isEmpty) {
-                            return context.tr('Введите имя');
-                          }
-                          if (name.length > 50) {
-                            return context.tr(
-                              'Имя не может быть длиннее 50 символов',
-                            );
-                          }
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      const Text(
-                        'Дата рождения',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: _selectBirthDate,
-                          icon: const Icon(Icons.calendar_today),
-                          label: Text(
-                            _birthDate == null
-                                ? 'Выбрать дату'
-                                : _formatDate(_birthDate!),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      const Text(
-                        'Пол',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-
-                      RadioGroup<String>(
-                        groupValue: _gender,
-                        onChanged: (value) {
-                          setState(() {
-                            _gender = value;
-                          });
-                        },
-                        child: const Column(
-                          children: [
-                            RadioListTile<String>(
-                              title: Text('Женский'),
-                              value: 'female',
+    return Theme(
+      data: AppTheme.brandDark(context),
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Редактировать профиль')),
+        body: BrandedPageBackground(
+          child: SafeArea(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : Form(
+                    key: _formKey,
+                    child: BrandedSingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Профиль ${widget.memberName}',
+                            style: const TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
                             ),
-                            RadioListTile<String>(
-                              title: Text('Мужской'),
-                              value: 'male',
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      TextFormField(
-                        controller: _heightController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: InputDecoration(
-                          labelText: context.tr('Рост'),
-                          suffixText: context.tr('см'),
-                          border: const OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return context.tr('Введите рост');
-                          }
-
-                          final height = double.tryParse(
-                            value.trim().replaceAll(',', '.'),
-                          );
-
-                          if (height == null || height < 40 || height > 250) {
-                            return context.tr('Введите корректный рост');
-                          }
-
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      TextFormField(
-                        controller: _weightController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: InputDecoration(
-                          labelText: context.tr('Вес'),
-                          suffixText: context.tr('кг'),
-                          border: const OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return context.tr('Введите вес');
-                          }
-
-                          final weight = double.tryParse(
-                            value.trim().replaceAll(',', '.'),
-                          );
-
-                          if (weight == null || weight < 2 || weight > 300) {
-                            return context.tr('Введите корректный вес');
-                          }
-
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 40),
-
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: _isSaving ? null : _continue,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            child: _isSaving
-                                ? const SizedBox(
-                                    height: 22,
-                                    width: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text(
-                                    'Продолжить',
-                                    style: TextStyle(fontSize: 18),
-                                  ),
                           ),
-                        ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Введите данные участника семьи.',
+                            style: TextStyle(fontSize: 16),
+                          ),
+                          const SizedBox(height: 32),
+
+                          TextFormField(
+                            controller: _nameController,
+                            autofocus: false,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: InputDecoration(
+                              labelText: context.tr('Имя'),
+                              prefixIcon: const Icon(Icons.person_outline),
+                              border: const OutlineInputBorder(),
+                            ),
+                            validator: (value) {
+                              final name = value?.trim() ?? '';
+                              if (name.isEmpty) {
+                                return context.tr('Введите имя');
+                              }
+                              if (name.length > 50) {
+                                return context.tr(
+                                  'Имя не может быть длиннее 50 символов',
+                                );
+                              }
+                              return null;
+                            },
+                          ),
+
+                          const SizedBox(height: 24),
+
+                          const Text(
+                            'Дата рождения',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _selectBirthDate,
+                              icon: const Icon(Icons.calendar_today),
+                              label: Text(
+                                _birthDate == null
+                                    ? 'Выбрать дату'
+                                    : _formatDate(_birthDate!),
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 24),
+
+                          const Text(
+                            'Пол',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+
+                          RadioGroup<String>(
+                            groupValue: _gender,
+                            onChanged: (value) {
+                              setState(() {
+                                _gender = value;
+                              });
+                            },
+                            child: const Column(
+                              children: [
+                                RadioListTile<String>(
+                                  title: Text('Женский'),
+                                  value: 'female',
+                                ),
+                                RadioListTile<String>(
+                                  title: Text('Мужской'),
+                                  value: 'male',
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          TextFormField(
+                            controller: _heightController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
+                              labelText: context.tr('Рост'),
+                              suffixText: context.tr('см'),
+                              border: const OutlineInputBorder(),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return context.tr('Введите рост');
+                              }
+
+                              final height = double.tryParse(
+                                value.trim().replaceAll(',', '.'),
+                              );
+
+                              if (height == null ||
+                                  height < 40 ||
+                                  height > 250) {
+                                return context.tr('Введите корректный рост');
+                              }
+
+                              return null;
+                            },
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          TextFormField(
+                            controller: _weightController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
+                              labelText: context.tr('Вес'),
+                              suffixText: context.tr('кг'),
+                              border: const OutlineInputBorder(),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return context.tr('Введите вес');
+                              }
+
+                              final weight = double.tryParse(
+                                value.trim().replaceAll(',', '.'),
+                              );
+
+                              if (weight == null ||
+                                  weight < 2 ||
+                                  weight > 300) {
+                                return context.tr('Введите корректный вес');
+                              }
+
+                              return null;
+                            },
+                          ),
+
+                          const SizedBox(height: 40),
+
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: _isSaving ? null : _continue,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                child: _isSaving
+                                    ? const SizedBox(
+                                        height: 22,
+                                        width: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Text(
+                                        'Продолжить',
+                                        style: TextStyle(fontSize: 18),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
+          ),
+        ),
       ),
     );
   }
