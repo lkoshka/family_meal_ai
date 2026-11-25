@@ -59,9 +59,6 @@ class AppTranslations {
       _substitutions[language]!
         ..clear()
         ..addAll(phrases.entries)
-        ..addAll(ui.entries.where((entry) => entry.key.length >= 3))
-        ..addAll(recipes.entries.where((entry) => entry.key.length >= 4))
-        ..addAll(foods.entries)
         ..sort((a, b) => b.key.length.compareTo(a.key.length));
     }
     _cache.clear();
@@ -95,6 +92,14 @@ class AppTranslations {
     if (exact != null) {
       _cache[cacheKey] = exact;
       return exact;
+    }
+
+    final normalizedSource = _normalize(source);
+    for (final entry in map.entries) {
+      if (_normalize(entry.key) == normalizedSource) {
+        _cache[cacheKey] = entry.value;
+        return entry.value;
+      }
     }
 
     var result = source;

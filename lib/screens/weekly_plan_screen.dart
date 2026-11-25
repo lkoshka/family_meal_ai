@@ -1615,6 +1615,8 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     Recipe recipe,
     int memberId,
   ) {
+    final locale = Localizations.localeOf(context);
+    final translations = AppTranslations.instance;
     final servingMultiplier = (entry.portions[memberId] ?? 0) / recipe.servings;
     if (servingMultiplier <= 0) {
       return '';
@@ -1626,6 +1628,10 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       }
       final replacement = entry.replacementFor(memberId, ingredient.name);
       final name = replacement ?? ingredient.name;
+      final localizedName = translations.localizedFoodName(
+        name: name,
+        locale: locale,
+      );
       final quantity = IngredientQuantityFormatter.format(
         name: name,
         amount: ingredient.amount,
@@ -1633,10 +1639,14 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         weightGrams: ingredient.weightGrams,
         multiplier: servingMultiplier,
       );
-      values.add('$name — ${quantity.text}');
+      values.add('$localizedName — ${quantity.text}');
     }
     for (final addition
         in entry.memberAdditions[memberId] ?? const <PersonalMealAddition>[]) {
+      final localizedAdditionName = translations.localizedFoodName(
+        name: addition.name,
+        locale: locale,
+      );
       final quantity = IngredientQuantityFormatter.format(
         name: addition.name,
         amount: addition.grams,
@@ -1644,7 +1654,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         weightGrams: addition.grams,
         multiplier: 1,
       );
-      values.add('+ ${addition.name} — ${quantity.text}');
+      values.add('+ $localizedAdditionName — ${quantity.text}');
     }
     return values.join(' · ');
   }
@@ -1950,8 +1960,14 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     required Recipe recipe,
     required List<String> personalCookingSteps,
   }) {
+    final locale = Localizations.localeOf(context);
+    final translations = AppTranslations.instance;
     final ingredients = _ingredients[recipe.id] ?? <RecipeIngredient>[];
-    final instructionSteps = recipe.instructions
+    final translatedInstructions = translations.translate(
+      recipe.instructions,
+      locale,
+    );
+    final instructionSteps = translatedInstructions
         .split(RegExp(r'\r?\n'))
         .map((value) => value.trim())
         .where((value) => value.isNotEmpty)
@@ -1971,7 +1987,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           Text('Рецепт', style: Theme.of(context).textTheme.titleMedium),
           if (recipe.description.trim().isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(recipe.description.trim()),
+            Text(translations.translate(recipe.description.trim(), locale)),
           ],
           const SizedBox(height: 12),
           Text(
@@ -1983,7 +1999,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text(
-                '• ${ingredient.name} — '
+                '• ${translations.localizedFoodName(name: ingredient.name, locale: locale)} — '
                 '${IngredientQuantityFormatter.format(name: ingredient.name, amount: ingredient.amount, unit: ingredient.unit, weightGrams: ingredient.weightGrams, multiplier: entry.totalPortions / recipe.servings, forCooking: true).text}',
               ),
             ),
@@ -2082,6 +2098,10 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     WeeklyMealEntry entry,
     FamilyMealCompatibilityResult result,
   ) {
+    final locale = Localizations.localeOf(context);
+    final translations = AppTranslations.instance;
+    String foodName(String name) =>
+        translations.localizedFoodName(name: name, locale: locale);
     final messages = <String>[];
     for (final person in result.members) {
       if (person.hardRestrictions.isNotEmpty) {
@@ -2095,20 +2115,20 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         final replacement = entry.replacementFor(person.memberId, match.key);
         if (replacement == WeeklyMealEntry.omitIngredient) {
           messages.add(
-            'Для ${person.memberName}: аллергия на ${match.value}. '
-            '${match.key} исключено из отдельной порции. Готовить отдельно, '
+            'Для ${person.memberName}: аллергия на ${foodName(match.value)}. '
+            '${foodName(match.key)} исключено из отдельной порции. Готовить отдельно, '
             'не допуская контакта с аллергеном.',
           );
         } else if (replacement != null) {
           messages.add(
-            'Для ${person.memberName}: аллергия на ${match.value}. '
-            '${match.key} → $replacement в отдельной порции. Готовить '
+            'Для ${person.memberName}: аллергия на ${foodName(match.value)}. '
+            '${foodName(match.key)} → ${foodName(replacement)} в отдельной порции. Готовить '
             'отдельно, не допуская контакта с аллергеном.',
           );
         } else {
           messages.add(
-            'Для ${person.memberName}: аллергия на ${match.value}. '
-            'Безопасно изменить ${match.key} автоматически нельзя — '
+            'Для ${person.memberName}: аллергия на ${foodName(match.value)}. '
+            'Безопасно изменить ${foodName(match.key)} автоматически нельзя — '
             'нужно выбрать другое блюдо для этого человека.',
           );
         }
@@ -2117,13 +2137,13 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         final replacement = entry.replacementFor(person.memberId, match.key);
         if (replacement == null) {
           messages.add(
-            'Для ${person.memberName}: не любит ${match.value}. '
-            'Для ${match.key} требуется замена.',
+            'Для ${person.memberName}: не любит ${foodName(match.value)}. '
+            'Для ${foodName(match.key)} требуется замена.',
           );
         } else {
           messages.add(
-            'Для ${person.memberName}: не любит ${match.value}. '
-            '${match.key} → $replacement.',
+            'Для ${person.memberName}: не любит ${foodName(match.value)}. '
+            '${foodName(match.key)} → ${foodName(replacement)}.',
           );
         }
       }
@@ -2142,6 +2162,8 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     RecipeIngredient ingredient,
     FamilyMember member,
   ) {
+    final locale = Localizations.localeOf(context);
+    final translations = AppTranslations.instance;
     if (_planned(ingredient, 1).grams == null) return const SizedBox.shrink();
     final candidates =
         (IngredientSuggestions.alternatives[ingredient.name] ??
@@ -2155,12 +2177,18 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
             )
             .toList();
     final current = entry.replacementFor(member.id, ingredient.name);
+    final ingredientLabel = translations.localizedFoodName(
+      name: ingredient.name,
+      locale: locale,
+    );
     final currentLabel = current == WeeklyMealEntry.omitIngredient
-        ? 'исключить из порции'
-        : current ?? 'без замены';
+        ? translations.translate('исключить из порции', locale)
+        : current == null || current.isEmpty
+        ? translations.translate('без замены', locale)
+        : translations.localizedFoodName(name: current, locale: locale);
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 32, right: 16),
-      title: Text('${member.name}: ${ingredient.name} → $currentLabel'),
+      title: Text('${member.name}: $ingredientLabel → $currentLabel'),
       subtitle: const Text(
         'Количество по весу 1:1. Проверьте аллергию, '
         'диету и приготовление перед подтверждением.',
@@ -2198,7 +2226,12 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
             child: Text('Исключить из персональной порции'),
           ),
           for (final name in candidates)
-            PopupMenuItem(value: name, child: Text(name)),
+            PopupMenuItem(
+              value: name,
+              child: Text(
+                translations.localizedFoodName(name: name, locale: locale),
+              ),
+            ),
           const PopupMenuItem(
             value: '__choose_personal_product__',
             child: Text('Найти другой продукт…'),
@@ -2701,11 +2734,14 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                      Text(
-                                        '${_monday.day}.${_monday.month}–${end.day}.${end.month}.${end.year}',
-                                        style: const TextStyle(
-                                          color: BrandColors.champagneLight,
-                                          fontWeight: FontWeight.w800,
+                                      Directionality(
+                                        textDirection: TextDirection.ltr,
+                                        child: Text(
+                                          '${_monday.day}.${_monday.month}–${end.day}.${end.month}.${end.year}',
+                                          style: const TextStyle(
+                                            color: BrandColors.champagneLight,
+                                            fontWeight: FontWeight.w800,
+                                          ),
                                         ),
                                       ),
                                     ],
