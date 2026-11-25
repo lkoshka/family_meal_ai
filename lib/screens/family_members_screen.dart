@@ -10,11 +10,13 @@ import 'pantry_screen.dart';
 class FamilyMembersScreen extends StatefulWidget {
   final int familyId;
   final String familyName;
+  final AppDatabase? database;
 
   const FamilyMembersScreen({
     super.key,
     required this.familyId,
     required this.familyName,
+    this.database,
   });
 
   @override
@@ -22,7 +24,7 @@ class FamilyMembersScreen extends StatefulWidget {
 }
 
 class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
-  final AppDatabase _database = AppDatabase();
+  late final AppDatabase _database = widget.database ?? AppDatabase();
   final AppBackupService _backup = AppBackupService();
 
   List<FamilyMember> _members = [];
@@ -75,60 +77,19 @@ class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
       return;
     }
 
-    final controller = TextEditingController();
-
-    await showDialog<void>(
+    final dialogTheme = AppTheme.brandDark(context);
+    final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) {
-        return Theme(
-          data: AppTheme.brandDark(dialogContext),
-          child: AlertDialog(
-            title: const Text('Добавить члена семьи'),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: dialogContext.tr('Имя'),
-                hintText: dialogContext.tr('Например, Анна'),
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                },
-                child: const Text('Отмена'),
-              ),
-              FilledButton(
-                onPressed: () async {
-                  final name = controller.text.trim();
-
-                  if (name.isEmpty) {
-                    return;
-                  }
-
-                  await _database.addFamilyMember(
-                    familyId: widget.familyId,
-                    name: name,
-                  );
-
-                  if (!dialogContext.mounted) {
-                    return;
-                  }
-
-                  Navigator.pop(dialogContext);
-                },
-                child: const Text('Добавить'),
-              ),
-            ],
-          ),
-        );
+      builder: (_) {
+        return Theme(data: dialogTheme, child: const _AddFamilyMemberDialog());
       },
     );
 
-    controller.dispose();
+    if (!mounted || name == null) {
+      return;
+    }
+
+    await _database.addFamilyMember(familyId: widget.familyId, name: name);
 
     if (!mounted) {
       return;
@@ -138,11 +99,12 @@ class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
   }
 
   Future<void> _confirmRemoveMember(FamilyMember member) async {
+    final dialogTheme = AppTheme.brandDark(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return Theme(
-          data: AppTheme.brandDark(dialogContext),
+          data: dialogTheme,
           child: AlertDialog(
             title: const Text('Удалить члена семьи?'),
             content: Text(
@@ -280,9 +242,13 @@ class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
                               children: [
                                 Text(
                                   widget.familyName,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineMedium,
+                                  style: const TextStyle(
+                                    color: BrandColors.champagneLight,
+                                    fontSize: 28,
+                                    height: 1.12,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -.7,
+                                  ),
                                 ),
                                 const SizedBox(height: 5),
                                 Text(
@@ -450,6 +416,63 @@ class _FamilyMembersScreenState extends State<FamilyMembersScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AddFamilyMemberDialog extends StatefulWidget {
+  const _AddFamilyMemberDialog();
+
+  @override
+  State<_AddFamilyMemberDialog> createState() => _AddFamilyMemberDialogState();
+}
+
+class _AddFamilyMemberDialogState extends State<_AddFamilyMemberDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim();
+
+    if (name.isEmpty) {
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Добавить члена семьи'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(
+          labelText: context.tr('Имя'),
+          hintText: context.tr('Например, Анна'),
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            FocusScope.of(context).unfocus();
+            Navigator.of(context).pop();
+          },
+          child: const Text('Отмена'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Добавить')),
+      ],
     );
   }
 }

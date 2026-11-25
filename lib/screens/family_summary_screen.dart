@@ -164,9 +164,17 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
   Widget _buildDinnerTargets(FamilyMember member) {
     final plan = FamilyMenuPlanner.createMealPlan(members: _members);
 
-    final portion = plan.portions.firstWhere(
-      (item) => item.memberId == member.id,
-    );
+    FamilyMealPortion? portion;
+    for (final item in plan.portions) {
+      if (item.memberId == member.id) {
+        portion = item;
+        break;
+      }
+    }
+
+    if (portion == null) {
+      return const SizedBox.shrink();
+    }
 
     return Container(
       margin: const EdgeInsets.only(top: 10),
@@ -216,6 +224,35 @@ class _FamilySummaryScreenState extends State<FamilySummaryScreen> {
   }
 
   Widget _buildNutritionTargets(FamilyMember member) {
+    if (member.birthDate == null ||
+        member.gender == null ||
+        member.heightCm == null ||
+        member.weightKg == null) {
+      return Container(
+        margin: const EdgeInsets.only(top: 14),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: BrandColors.champagne.withValues(alpha: 0.09),
+          border: Border.all(
+            color: BrandColors.champagne.withValues(alpha: 0.2),
+          ),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.info_outline, color: BrandColors.champagneLight),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Заполните анкету, чтобы рассчитать питание.',
+                style: TextStyle(color: BrandColors.champagneLight),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     try {
       final targets = NutritionCalculator.calculate(member);
 

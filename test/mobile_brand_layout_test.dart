@@ -4,6 +4,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:family_meal_ai/theme/app_theme.dart';
 
 void main() {
+  testWidgets('brand dialogs keep readable contrast', (tester) async {
+    late ThemeData darkTheme;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) {
+            darkTheme = AppTheme.brandDark(context);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    expect(darkTheme.dialogTheme.backgroundColor, BrandColors.emeraldLight);
+    expect(
+      darkTheme.dialogTheme.titleTextStyle?.color,
+      BrandColors.champagneLight,
+    );
+    expect(
+      darkTheme.dialogTheme.contentTextStyle?.color,
+      BrandColors.mutedOnDark,
+    );
+  });
+
   testWidgets('phone layout uses an unobtrusive overlay scrollbar', (
     tester,
   ) async {

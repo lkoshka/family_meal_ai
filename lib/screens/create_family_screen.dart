@@ -52,6 +52,13 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
         return;
       }
 
+      FocusManager.instance.primaryFocus?.unfocus();
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+
+      if (!mounted) {
+        return;
+      }
+
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(

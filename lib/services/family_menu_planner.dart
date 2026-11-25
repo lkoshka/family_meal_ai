@@ -41,7 +41,18 @@ class FamilyMenuPlanner {
     final targets = <FamilyMember, NutritionTargets>{};
 
     for (final member in members) {
-      targets[member] = NutritionCalculator.calculate(member);
+      try {
+        targets[member] = NutritionCalculator.calculate(member);
+      } on ArgumentError {
+        // A newly added family member may not have a completed profile yet.
+        // Completed profiles must remain usable while that questionnaire is
+        // being filled in.
+        continue;
+      }
+    }
+
+    if (targets.isEmpty) {
+      return const FamilyMealPlan(portions: []);
     }
 
     final averageCalories =
@@ -52,8 +63,9 @@ class FamilyMenuPlanner {
 
     final portions = <FamilyMealPortion>[];
 
-    for (final member in members) {
-      final target = targets[member]!;
+    for (final entry in targets.entries) {
+      final member = entry.key;
+      final target = entry.value;
 
       final mealCalories = target.calories * mealShare;
       final mealProtein = target.proteinGrams * mealShare;

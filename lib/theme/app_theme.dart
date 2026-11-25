@@ -83,6 +83,24 @@ abstract final class AppTheme {
           side: BorderSide(color: BrandColors.champagne.withValues(alpha: .36)),
         ),
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: BrandColors.emeraldLight,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: const TextStyle(
+          color: BrandColors.champagneLight,
+          fontSize: 21,
+          fontWeight: FontWeight.w800,
+        ),
+        contentTextStyle: const TextStyle(
+          color: BrandColors.mutedOnDark,
+          fontSize: 16,
+          height: 1.4,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: BrandColors.champagne.withValues(alpha: .45)),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white.withValues(alpha: .08),
@@ -137,6 +155,10 @@ abstract final class AppTheme {
         style: TextButton.styleFrom(foregroundColor: BrandColors.champagne),
       ),
       iconTheme: const IconThemeData(color: BrandColors.champagne),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: BrandColors.champagne,
+        selectionHandleColor: BrandColors.champagne,
+      ),
       listTileTheme: const ListTileThemeData(
         iconColor: BrandColors.champagne,
         textColor: BrandColors.champagneLight,
