@@ -2263,7 +2263,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     final controller = TextEditingController();
     var query = '';
     try {
-      return await showDialog<String>(
+      final dialogRoute = DialogRoute<String>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) {
@@ -2341,6 +2341,9 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           },
         ),
       );
+      final result = await Navigator.of(context).push(dialogRoute);
+      await dialogRoute.completed;
+      return result;
     } finally {
       controller.dispose();
     }
