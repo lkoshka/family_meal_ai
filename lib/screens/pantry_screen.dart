@@ -104,7 +104,7 @@ class _PantryScreenState extends State<PantryScreen> {
 
     String unit = 'шт.';
 
-    await showDialog<void>(
+    final dialogRoute = DialogRoute<void>(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
@@ -254,6 +254,9 @@ class _PantryScreenState extends State<PantryScreen> {
         );
       },
     );
+
+    await Navigator.of(context).push(dialogRoute);
+    await dialogRoute.completed;
 
     nameController.dispose();
     amountController.dispose();
