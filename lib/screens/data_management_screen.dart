@@ -25,8 +25,11 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
     try {
       final contents = await _backup.createBackup();
       if (_files.supportsFiles) {
-        await _files.saveText(fileName: _fileName(), contents: contents);
-        if (mounted) {
+        final saved = await _files.saveText(
+          fileName: _fileName(),
+          contents: contents,
+        );
+        if (saved && mounted) {
           _showMessage('Резервная копия сохранена в папку загрузок.');
         }
       } else {

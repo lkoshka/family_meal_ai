@@ -9,7 +9,7 @@ class BackupFileAccess {
 
   bool get supportsFiles => true;
 
-  Future<void> saveText({
+  Future<bool> saveText({
     required String fileName,
     required String contents,
   }) async {
@@ -25,6 +25,7 @@ class BackupFileAccess {
     } finally {
       Timer(const Duration(seconds: 1), () => html.Url.revokeObjectUrl(url));
     }
+    return true;
   }
 
   Future<String?> pickText() {
