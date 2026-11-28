@@ -159,7 +159,40 @@ void main() {
         'Салат с тунцом',
         MealTime.lunch,
       ),
+      isTrue,
+    );
+    expect(
+      SmartWeeklyMenuSelector.isSuitableForMeal(
+        'Салат с тунцом и яйцом',
+        MealTime.snack,
+      ),
       isFalse,
+    );
+  });
+
+  test('snack is shown before dinner without changing stored meal order', () {
+    expect(MealTime.dailyOrder, [
+      MealTime.breakfast,
+      MealTime.lunch,
+      MealTime.snack,
+      MealTime.dinner,
+    ]);
+    expect(MealTime.dinner.index, 2);
+    expect(MealTime.snack.index, 3);
+  });
+
+  test('recipe repeats are allowed when no candidate is under the limit', () {
+    const candidates = [
+      AutoRecipeCandidate(id: 1, name: 'Куриный суп', likedMatches: 0),
+      AutoRecipeCandidate(id: 2, name: 'Рыба с овощами', likedMatches: 0),
+    ];
+    expect(
+      SmartWeeklyMenuSelector.preferWithinWeeklyLimit(candidates, {1: 4}),
+      [candidates.last],
+    );
+    expect(
+      SmartWeeklyMenuSelector.preferWithinWeeklyLimit(candidates, {1: 4, 2: 4}),
+      candidates,
     );
   });
 

@@ -82,7 +82,10 @@ class SmartWeeklyMenuSelector {
     final breakfast = RegExp(
       r'омлет|яичниц|шакшук|каша|йогурт|творог|олад|сырник|блин|вафл',
     );
-    final snack = RegExp(r'салат|йогурт|творог|яблок|банан|орех');
+    final snack = RegExp(
+      r'^(греческий йогурт без сахара|миндаль|яблоко|малина|'
+      r'йогурт с малиной|салат с яблоком)$',
+    );
     return switch (meal) {
       MealTime.breakfast => breakfast.hasMatch(name),
       MealTime.snack => snack.hasMatch(name),
@@ -135,6 +138,21 @@ class SmartWeeklyMenuSelector {
     }
     final uses = (7 / candidateCount).ceil();
     return uses < 2 ? 2 : uses;
+  }
+
+  static List<AutoRecipeCandidate> preferWithinWeeklyLimit(
+    List<AutoRecipeCandidate> candidates,
+    Map<int, int> usage,
+  ) {
+    if (candidates.isEmpty) return candidates;
+    final limit = maximumWeeklyRecipeUses(candidates.length);
+    final withinLimit = candidates
+        .where((recipe) => belowWeeklyRecipeLimit(
+          usage[recipe.id] ?? 0,
+          maximum: limit,
+        ))
+        .toList();
+    return withinLimit.isEmpty ? candidates : withinLimit;
   }
 
   // An addition can appear at most once per day. Seven therefore permits a

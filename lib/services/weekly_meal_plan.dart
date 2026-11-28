@@ -2,7 +2,14 @@ import 'dart:convert';
 
 import 'ingredient_quantity_formatter.dart';
 
-enum MealTime { breakfast, lunch, dinner, snack }
+enum MealTime {
+  breakfast,
+  lunch,
+  dinner,
+  snack;
+
+  static const dailyOrder = [breakfast, lunch, snack, dinner];
+}
 
 extension MealTimeTitle on MealTime {
   String get title => switch (this) {

@@ -8,6 +8,7 @@ import '../database/app_database.dart';
 import '../services/daily_menu_balancer.dart';
 import '../services/family_meal_compatibility_service.dart';
 import '../services/ingredient_quantity_formatter.dart';
+import '../services/light_snack_catalog.dart';
 import '../services/nutrition_calculator.dart';
 import '../services/pantry_nutrition.dart';
 import '../services/profile_change_tracker.dart';
@@ -28,6 +29,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   final AppDatabase _database = AppDatabase();
   final ProfileChangeTracker _profileChangeTracker = ProfileChangeTracker();
   final ScrollController _menuScrollController = ScrollController();
+  final List<GlobalKey> _menuDayKeys = List.generate(7, (_) => GlobalKey());
   final ScrollController _shoppingScrollController = ScrollController();
   final _recipes = <int, Recipe>{};
   final _ingredients = <int, List<RecipeIngredient>>{};
@@ -120,6 +122,10 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           recipes.map((recipe) => MapEntry(recipe.id, recipe)),
         );
         _ingredients.addAll(ingredients);
+        for (final snack in LightSnackCatalog.entries) {
+          _recipes[snack.recipe.id] = snack.recipe;
+          _ingredients[snack.recipe.id] = [snack.ingredient];
+        }
         _ingredientNutrition.addAll(nutrition);
         _members = members;
         _pantry = pantry;
@@ -202,6 +208,9 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         _plan = plan;
         _profileChanges = profileChanges;
       });
+      if (_menuScrollController.hasClients) {
+        _menuScrollController.jumpTo(0);
+      }
       final clamped = _clampLegacyPortions();
       final adapted = profileChanges == null
           ? _applyAutomaticPlanReplacements()
@@ -634,7 +643,8 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         best;
         var bestScore = double.infinity;
         for (final entry in entries) {
-          if ((entry.portions[member.id] ?? 0) <= 0 ||
+          if (entry.meal == MealTime.snack ||
+              (entry.portions[member.id] ?? 0) <= 0 ||
               !_mealSchedule!.enabled(member.id, entry.meal)) {
             continue;
           }
@@ -831,8 +841,9 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
               (other) =>
                   other.meal != entry.meal && other.recipeId == recipe.id,
             ) &&
-            _fitsMeal(recipe.name, entry.meal) &&
-            _compatibility(recipe).level == MealCompatibilityLevel.compatible;
+            _fitsMeal(recipe, entry.meal) &&
+            _compatibilityForMeal(recipe, entry.meal).level ==
+                MealCompatibilityLevel.compatible;
       }).toList();
       compatible.sort((left, right) {
         double distance(Recipe recipe) => desired
@@ -931,85 +942,135 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     _addDayExtras(day);
   }
 
-  void _balanceDayWithRecipeReplacement(int day) {
-    var message = 'Основные блюда и персональные дополнения пересчитаны.';
-    setState(() {
-      _recalculateDay(day);
-      final changed = <String>[];
-      // Compare the complete day, including personal additions. A recipe
-      // with more calories on paper may leave another member worse off.
-      for (var change = 0; change < 2; change++) {
-        final profiles = _dailyBalanceProfiles(day);
-        final options = _dayReplacementOptions(day, profiles);
-        final original = _plan!.entries
-            .map((entry) => WeeklyMealEntry.fromJson(entry.toJson()))
-            .toList();
-        final originalScore = _dayPlanScore(day);
-        var bestScore = originalScore;
-        DailyMealReplacementOption? best;
-        for (final option in options) {
-          final current = _entry(day, option.meal);
-          final recipe = _recipes[option.recipeId];
-          if (current == null || recipe == null) continue;
-          _plan!.entries.remove(current);
-          _plan!.entries.add(
-            WeeklyMealEntry(
-              day: day,
-              meal: current.meal,
-              recipeId: recipe.id,
-              portions: {...current.portions},
-              memberReplacements: _automaticMemberReplacements(
-                _compatibility(recipe),
-              ),
-            ),
-          );
-          _recalculateDay(day);
-          final score = _dayPlanScore(day);
-          if (score + 0.002 < bestScore) {
-            bestScore = score;
-            best = option;
-          }
-          _plan!.entries
-            ..clear()
-            ..addAll(
-              original.map((entry) => WeeklyMealEntry.fromJson(entry.toJson())),
-            );
-        }
-        if (best == null) break;
-        final previous = _entry(day, best.meal)!;
-        final replacement = _recipes[best.recipeId]!;
-        final oldName = _recipes[previous.recipeId]!.name;
-        _plan!.entries.remove(previous);
+  List<String> _improveDayWithRecipeReplacement(int day) {
+    final changed = <String>[];
+    // Compare the complete day, including personal additions. A recipe
+    // with more calories on paper may leave another member worse off.
+    for (var change = 0; change < 2; change++) {
+      final profiles = _dailyBalanceProfiles(day);
+      final options = _dayReplacementOptions(day, profiles);
+      if (options.isEmpty) break;
+      final original = _plan!.entries
+          .where((entry) => entry.day == day)
+          .map((entry) => WeeklyMealEntry.fromJson(entry.toJson()))
+          .toList();
+      final originalScore = _dayPlanScore(day);
+      var bestScore = originalScore;
+      DailyMealReplacementOption? best;
+      for (final option in options) {
+        final current = _entry(day, option.meal);
+        final recipe = _recipes[option.recipeId];
+        if (current == null || recipe == null) continue;
+        _plan!.entries.remove(current);
         _plan!.entries.add(
           WeeklyMealEntry(
             day: day,
-            meal: best.meal,
-            recipeId: replacement.id,
-            portions: {...previous.portions},
+            meal: current.meal,
+            recipeId: recipe.id,
+            portions: {...current.portions},
             memberReplacements: _automaticMemberReplacements(
-              _compatibility(replacement),
+              _compatibility(recipe),
             ),
           ),
         );
         _recalculateDay(day);
-        changed.add('${best.meal.title}: $oldName → ${replacement.name}');
-      }
-      final remaining = <String>[];
-      for (final member in _members) {
-        try {
-          final target = NutritionCalculator.calculate(member).calories;
-          final actual = _memberDayCalories(day, member.id);
-          if (actual != null && actual < target * 0.9) {
-            remaining.add(
-              '${member.name}: не хватает '
-              '${(target - actual).round()} ккал',
-            );
-          }
-        } catch (_) {
-          // Incomplete profiles are displayed without a calorie estimate.
+        final score = _dayPlanScore(day);
+        if (score + 0.002 < bestScore) {
+          bestScore = score;
+          best = option;
         }
+        _plan!.entries
+          ..removeWhere((entry) => entry.day == day)
+          ..addAll(
+            original.map((entry) => WeeklyMealEntry.fromJson(entry.toJson())),
+          );
       }
+      if (best == null) break;
+      final previous = _entry(day, best.meal)!;
+      final replacement = _recipes[best.recipeId]!;
+      final oldName = _recipes[previous.recipeId]!.name;
+      _plan!.entries.remove(previous);
+      _plan!.entries.add(
+        WeeklyMealEntry(
+          day: day,
+          meal: best.meal,
+          recipeId: replacement.id,
+          portions: {...previous.portions},
+          memberReplacements: _automaticMemberReplacements(
+            _compatibility(replacement),
+          ),
+        ),
+      );
+      _recalculateDay(day);
+      changed.add('${best.meal.title}: $oldName → ${replacement.name}');
+    }
+    return changed;
+  }
+
+  List<String> _remainingDayDeficits(int day) {
+    final remaining = <String>[];
+    for (final member in _members) {
+      try {
+        final target = NutritionCalculator.calculate(member).calories;
+        final actual = _memberDayCalories(day, member.id);
+        if (actual != null && actual < target * 0.9) {
+          remaining.add(
+            '${member.name}: не хватает '
+            '${(target - actual).round()} ккал',
+          );
+        }
+      } catch (_) {
+        // Incomplete profiles are displayed without a calorie estimate.
+      }
+    }
+    return remaining;
+  }
+
+  void _balanceDayWithRecipeReplacement(int day) {
+    var message = 'Основные блюда и персональные дополнения пересчитаны.';
+    setState(() {
+      final changed = <String>[];
+      final missingMeals = <String>[];
+      final candidatesByMeal = _autoCandidatesByMeal();
+      final usage = <int, int>{};
+      for (final entry in _plan!.entries) {
+        usage.update(entry.recipeId, (count) => count + 1, ifAbsent: () => 1);
+      }
+      for (final meal in MealTime.dailyOrder) {
+        final candidates = candidatesByMeal[meal];
+        if (candidates == null || _entry(day, meal) != null) continue;
+        if (candidates.isEmpty) {
+          missingMeals.add(meal.title);
+          continue;
+        }
+        final selected = SmartWeeklyMenuSelector.choose(
+          meal: meal,
+          candidates: SmartWeeklyMenuSelector.preferWithinWeeklyLimit(
+            candidates,
+            usage,
+          ),
+          usage: usage,
+          previousRecipeId: _entry(day - 1, meal)?.recipeId,
+        );
+        final recipe = _recipes[selected.id]!;
+        _plan!.entries.add(
+          WeeklyMealEntry(
+            day: day,
+            meal: meal,
+            recipeId: recipe.id,
+            portions: _suggestedPortions(recipe, meal),
+          ),
+        );
+        usage.update(recipe.id, (count) => count + 1, ifAbsent: () => 1);
+        changed.add('${meal.title}: ${recipe.name}');
+      }
+      _recalculateDay(day);
+      changed.addAll(_improveDayWithRecipeReplacement(day));
+      final remaining = _remainingDayDeficits(day);
       if (changed.isNotEmpty) message += ' ${changed.join('; ')}.';
+      if (missingMeals.isNotEmpty) {
+        message += ' Нет подходящих вариантов: ${missingMeals.join(', ')}.';
+      }
       if (remaining.isNotEmpty) {
         message += ' Остался дефицит: ${remaining.join('; ')}.';
       }
@@ -1022,7 +1083,10 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   Future<void> _choose(int day, MealTime meal) async {
     final query = TextEditingController();
     final compatibility = {
-      for (final recipe in _recipes.values) recipe.id: _compatibility(recipe),
+      for (final recipe in _recipes.values)
+        recipe.id: meal == MealTime.snack
+            ? _compatibilityForMeal(recipe, meal)
+            : _compatibility(recipe),
     };
     final usage = <int, int>{};
     for (final entry in _plan!.entries) {
@@ -1060,6 +1124,13 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         builder: (context, refresh) {
           final options =
               _recipes.values.where((recipe) {
+                final isLightSnack = LightSnackCatalog.contains(recipe.id);
+                if (isLightSnack != (meal == MealTime.snack)) return false;
+                if (isLightSnack &&
+                    compatibility[recipe.id]!.level !=
+                        MealCompatibilityLevel.compatible) {
+                  return false;
+                }
                 final search = query.text.trim().toLowerCase();
                 final localizedName = AppTranslations.instance
                     .translate(recipe.name, Localizations.localeOf(context))
@@ -1112,7 +1183,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                             'Любимые продукты: ${candidate.likedMatches}',
                           if ((usage[recipe.id] ?? 0) == 0)
                             'Без повтора на этой неделе',
-                          if (_fitsMeal(recipe.name, meal))
+                          if (_fitsMeal(recipe, meal))
                             'Подходит для ${meal.title.toLowerCase()}',
                         ];
                         return ListTile(
@@ -1165,13 +1236,16 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     );
   }
 
-  bool _fitsMeal(String recipeName, MealTime meal) {
-    return SmartWeeklyMenuSelector.isSuitableForMeal(recipeName, meal);
+  bool _fitsMeal(Recipe recipe, MealTime meal) {
+    if (meal == MealTime.snack || LightSnackCatalog.contains(recipe.id)) {
+      return meal == MealTime.snack && LightSnackCatalog.contains(recipe.id);
+    }
+    return SmartWeeklyMenuSelector.isSuitableForMeal(recipe.name, meal);
   }
 
   Map<MealTime, List<AutoRecipeCandidate>> _autoCandidatesByMeal() {
     final candidatesByMeal = <MealTime, List<AutoRecipeCandidate>>{};
-    for (final meal in MealTime.values) {
+    for (final meal in MealTime.dailyOrder) {
       if (!_mealSchedule!.anyoneEnabled(
         _members.map((member) => member.id),
         meal,
@@ -1182,7 +1256,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       for (final recipe in _recipes.values) {
         final result = _compatibilityForMeal(recipe, meal);
         if (result.level != MealCompatibilityLevel.compatible ||
-            !_fitsMeal(recipe.name, meal)) {
+            !_fitsMeal(recipe, meal)) {
           continue;
         }
         candidates.add(
@@ -1210,6 +1284,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       );
       return false;
     }
+    final daysWithDeficit = <String>[];
     setState(() {
       _plan!.entries.removeWhere((entry) => entry.day >= startDay);
       final usage = <int, int>{};
@@ -1238,7 +1313,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
 
       for (var day = startDay; day < 7; day++) {
         final dayProteinGroups = <String>{};
-        for (final meal in MealTime.values) {
+        for (final meal in MealTime.dailyOrder) {
           if (!_mealSchedule!.anyoneEnabled(
             _members.map((member) => member.id),
             meal,
@@ -1248,16 +1323,10 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           final mealCandidates =
               candidatesByMeal[meal] ?? const <AutoRecipeCandidate>[];
           if (mealCandidates.isEmpty) continue;
-          final maximumUses = SmartWeeklyMenuSelector.maximumWeeklyRecipeUses(
-            mealCandidates.length,
+          final withinWeeklyLimit = SmartWeeklyMenuSelector.preferWithinWeeklyLimit(
+            mealCandidates,
+            usage,
           );
-          final withinWeeklyLimit = mealCandidates.where((candidate) {
-            return SmartWeeklyMenuSelector.belowWeeklyRecipeLimit(
-              usage[candidate.id] ?? 0,
-              maximum: maximumUses,
-            );
-          }).toList();
-          if (withinWeeklyLimit.isEmpty) continue;
           final withinProteinLimit =
               meal == MealTime.lunch || meal == MealTime.dinner
               ? withinWeeklyLimit
@@ -1324,7 +1393,26 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         _balanceDayInPlace(day);
         _addDayExtras(day);
       }
+      for (var day = startDay; day < 7; day++) {
+        _improveDayWithRecipeReplacement(day);
+        if (_remainingDayDeficits(day).isNotEmpty) {
+          daysWithDeficit.add(_weekday(day));
+        }
+      }
     });
+    final missingMeals = candidatesByMeal.entries
+        .where((entry) => entry.value.isEmpty)
+        .map((entry) => entry.key.title)
+        .toList();
+    final messages = [
+      if (missingMeals.isNotEmpty)
+        'Нет подходящих вариантов: ${missingMeals.join(', ')}.',
+      if (daysWithDeficit.isNotEmpty)
+        'Остался дефицит калорий: ${daysWithDeficit.join(', ')}.',
+    ];
+    if (messages.isNotEmpty) {
+      _showError(messages.join(' '));
+    }
     return true;
   }
 
@@ -1482,7 +1570,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  for (final meal in MealTime.values)
+                  for (final meal in MealTime.dailyOrder)
                     CheckboxListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
@@ -2424,7 +2512,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     for (var day = 0; day < 7; day++) {
       final date = _monday.add(Duration(days: day));
       buffer.writeln('\n${_weekday(day)}, ${date.day}.${date.month}');
-      for (final meal in MealTime.values) {
+      for (final meal in MealTime.dailyOrder) {
         final entry = _entry(day, meal);
         final recipe = entry == null ? null : _recipes[entry.recipeId];
         if (entry == null || recipe == null) {
@@ -2854,111 +2942,15 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                             ),
                             const SizedBox(height: 12),
                           ],
+                          _menuDayNavigation(),
+                          const SizedBox(height: 4),
                           Expanded(
                             child: _brandScrollbar(
                               controller: _menuScrollController,
-                              child: ListView.builder(
+                              child: SingleChildScrollView(
                                 controller: _menuScrollController,
                                 padding: const EdgeInsets.only(bottom: 28),
-                                itemCount: 7,
-                                itemBuilder: (context, day) {
-                                  final date = _monday.add(Duration(days: day));
-                                  final isToday = DateUtils.isSameDay(
-                                    date,
-                                    DateTime.now(),
-                                  );
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: Card(
-                                      color: BrandColors.emeraldLight
-                                          .withValues(alpha: .78),
-                                      surfaceTintColor: Colors.transparent,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(22),
-                                        side: BorderSide(
-                                          color: BrandColors.champagne
-                                              .withValues(alpha: .5),
-                                        ),
-                                      ),
-                                      clipBehavior: Clip.antiAlias,
-                                      child: Column(
-                                        children: [
-                                          Container(
-                                            color: isToday
-                                                ? BrandColors.emeraldLight
-                                                : const Color(0xFF174C3D),
-                                            child: ListTile(
-                                              leading: CircleAvatar(
-                                                backgroundColor:
-                                                    BrandColors.champagne,
-                                                foregroundColor:
-                                                    BrandColors.emeraldDeep,
-                                                child: Text(
-                                                  '${date.day}',
-                                                  style: const TextStyle(
-                                                    fontWeight: FontWeight.w800,
-                                                  ),
-                                                ),
-                                              ),
-                                              title: Text(
-                                                _weekday(day),
-                                                style: const TextStyle(
-                                                  color: BrandColors
-                                                      .champagneLight,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                              ),
-                                              subtitle: Text(
-                                                '${date.day}.${date.month}.${date.year}',
-                                                style: const TextStyle(
-                                                  color:
-                                                      BrandColors.mutedOnDark,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          Padding(
-                                            padding: const EdgeInsets.fromLTRB(
-                                              8,
-                                              10,
-                                              8,
-                                              0,
-                                            ),
-                                            child: _dayBalance(day),
-                                          ),
-                                          Align(
-                                            alignment: Alignment.centerLeft,
-                                            child: Padding(
-                                              padding: const EdgeInsets.only(
-                                                left: 8,
-                                                bottom: 6,
-                                              ),
-                                              child: TextButton.icon(
-                                                onPressed: () =>
-                                                    _balanceDayWithRecipeReplacement(
-                                                      day,
-                                                    ),
-                                                icon: const Icon(
-                                                  Icons.balance_rounded,
-                                                ),
-                                                style: TextButton.styleFrom(
-                                                  foregroundColor:
-                                                      BrandColors.champagne,
-                                                ),
-                                                label: const Text(
-                                                  'Сбалансировать день',
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          for (final meal in MealTime.values)
-                                            _mealTile(day, meal),
-                                          const SizedBox(height: 8),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
+                                child: _buildWeekDays(),
                               ),
                             ),
                           ),
@@ -2971,6 +2963,129 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                     ),
                   ],
                 ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWeekDays() {
+    return Column(
+      children: List.generate(_menuDayKeys.length, (day) {
+        final date = DateUtils.addDaysToDate(_monday, day);
+        final isToday = DateUtils.isSameDay(date, DateTime.now());
+        return Padding(
+          key: _menuDayKeys[day],
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Card(
+            color: BrandColors.emeraldLight.withValues(alpha: .78),
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+              side: BorderSide(color: BrandColors.champagne.withValues(alpha: .5)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                Container(
+                  color: isToday
+                      ? BrandColors.emeraldLight
+                      : const Color(0xFF174C3D),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: BrandColors.champagne,
+                      foregroundColor: BrandColors.emeraldDeep,
+                      child: Text(
+                        '${date.day}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      _weekday(day),
+                      style: const TextStyle(
+                        color: BrandColors.champagneLight,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${date.day}.${date.month}.${date.year}',
+                      style: const TextStyle(color: BrandColors.mutedOnDark),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+                  child: _dayBalance(day),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8, bottom: 6),
+                    child: TextButton.icon(
+                      onPressed: () => _balanceDayWithRecipeReplacement(day),
+                      icon: const Icon(Icons.balance_rounded),
+                      style: TextButton.styleFrom(
+                        foregroundColor: BrandColors.champagne,
+                      ),
+                      label: const Text('Сбалансировать день'),
+                    ),
+                  ),
+                ),
+                for (final meal in MealTime.dailyOrder)
+                  _mealTile(day, meal),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _menuDayNavigation() {
+    final localizations = MaterialLocalizations.of(context);
+    return Row(
+      children: [
+        for (var day = 0; day < _menuDayKeys.length; day++)
+          Expanded(child: _menuDayButton(day, localizations)),
+      ],
+    );
+  }
+
+  Widget _menuDayButton(int day, MaterialLocalizations localizations) {
+    final date = DateUtils.addDaysToDate(_monday, day);
+    final weekday = localizations.narrowWeekdays[date.weekday % 7];
+    final label = localizations.formatFullDate(date);
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        label: label,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: BrandColors.champagneLight,
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(vertical: 4),
+          ),
+          onPressed: () {
+            final target = _menuDayKeys[day].currentContext;
+            if (target == null) return;
+            Scrollable.ensureVisible(
+              target,
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOut,
+            );
+          },
+          child: ExcludeSemantics(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(weekday),
+                Text('${date.day}'),
+              ],
+            ),
+          ),
         ),
       ),
     );
