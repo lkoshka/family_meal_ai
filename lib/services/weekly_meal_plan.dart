@@ -151,9 +151,38 @@ class WeeklyMealPlan {
   final DateTime monday;
   final List<WeeklyMealEntry> entries;
 
-  static DateTime weekStart(DateTime date) {
-    final local = DateTime(date.year, date.month, date.day);
-    return local.subtract(Duration(days: local.weekday - DateTime.monday));
+  static DateTime weekStart(
+    DateTime date, {
+    int firstWeekday = DateTime.monday,
+  }) {
+    final offset = (date.weekday - firstWeekday) % 7;
+    return DateTime(date.year, date.month, date.day - offset);
+  }
+
+  factory WeeklyMealPlan.fromMondayWeeks(
+    DateTime sunday, {
+    String? previousWeek,
+    String? followingWeek,
+  }) {
+    final previousMonday = DateTime(sunday.year, sunday.month, sunday.day - 6);
+    final followingMonday = DateTime(sunday.year, sunday.month, sunday.day + 1);
+    final previousEntries = previousWeek == null
+        ? const <WeeklyMealEntry>[]
+        : WeeklyMealPlan.decode(previousWeek, previousMonday).entries;
+    final followingEntries = followingWeek == null
+        ? const <WeeklyMealEntry>[]
+        : WeeklyMealPlan.decode(followingWeek, followingMonday).entries;
+    return WeeklyMealPlan(
+      monday: sunday,
+      entries: [
+        for (final entry in previousEntries)
+          if (entry.day == 6)
+            WeeklyMealEntry.fromJson({...entry.toJson(), 'day': 0}),
+        for (final entry in followingEntries)
+          if (entry.day < 6)
+            WeeklyMealEntry.fromJson({...entry.toJson(), 'day': entry.day + 1}),
+      ],
+    );
   }
 
   static String storageKey(int familyId, DateTime monday) =>

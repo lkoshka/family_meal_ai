@@ -36,7 +36,10 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   final _ingredientNutrition = <String, PlannedIngredient>{};
   List<FamilyMember> _members = [];
   List<PantryProduct> _pantry = [];
-  late DateTime _monday = WeeklyMealPlan.weekStart(DateTime.now());
+  late DateTime _weekStart = WeeklyMealPlan.weekStart(
+    DateTime.now(),
+    firstWeekday: DateTime.sunday,
+  );
   WeeklyMealPlan? _plan;
   WeeklyMealSchedule? _mealSchedule;
   PendingProfileChanges? _profileChanges;
@@ -110,11 +113,11 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           }
         }
       }
-      final plan = await _readWeek(_monday);
+      final plan = await _readWeek(_weekStart);
       final schedule = await _readSchedule(members);
       final profileChanges = await _profileChangeTracker.pendingForWeek(
         familyId: widget.familyId,
-        monday: _monday,
+        monday: _weekStart,
       );
       if (!mounted) return;
       setState(() {
@@ -157,14 +160,24 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     }
   }
 
-  Future<WeeklyMealPlan> _readWeek(DateTime monday) async {
+  Future<WeeklyMealPlan> _readWeek(DateTime sunday) async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(
-      WeeklyMealPlan.storageKey(widget.familyId, monday),
+      WeeklyMealPlan.storageKey(widget.familyId, sunday),
     );
-    return saved == null
-        ? WeeklyMealPlan(monday: monday)
-        : WeeklyMealPlan.decode(saved, monday);
+    if (saved != null) return WeeklyMealPlan.decode(saved, sunday);
+
+    String? legacyPlan(int offset) => prefs.getString(
+      WeeklyMealPlan.storageKey(
+        widget.familyId,
+        DateUtils.addDaysToDate(sunday, offset),
+      ),
+    );
+    return WeeklyMealPlan.fromMondayWeeks(
+      sunday,
+      previousWeek: legacyPlan(-6),
+      followingWeek: legacyPlan(1),
+    );
   }
 
   Future<WeeklyMealSchedule> _readSchedule(List<FamilyMember> members) async {
@@ -195,16 +208,16 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
 
   Future<void> _changeWeek(int weeks) async {
     await _pendingSave;
-    final monday = _monday.add(Duration(days: weeks * 7));
+    final sunday = DateUtils.addDaysToDate(_weekStart, weeks * 7);
     try {
-      final plan = await _readWeek(monday);
+      final plan = await _readWeek(sunday);
       final profileChanges = await _profileChangeTracker.pendingForWeek(
         familyId: widget.familyId,
-        monday: monday,
+        monday: sunday,
       );
       if (!mounted) return;
       setState(() {
-        _monday = monday;
+        _weekStart = sunday;
         _plan = plan;
         _profileChanges = profileChanges;
       });
@@ -224,7 +237,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   }
 
   void _save() {
-    final key = WeeklyMealPlan.storageKey(widget.familyId, _monday);
+    final key = WeeklyMealPlan.storageKey(widget.familyId, _weekStart);
     final snapshot = _plan!.encode();
     // Serialize writes so rapid edits never restore an older snapshot.
     _pendingSave = _pendingSave.then((_) async {
@@ -1418,11 +1431,11 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
 
   int _firstEditableDay() {
     final today = DateUtils.dateOnly(DateTime.now());
-    final monday = DateUtils.dateOnly(_monday);
-    final sunday = monday.add(const Duration(days: 6));
-    if (today.isBefore(monday)) return 0;
-    if (today.isAfter(sunday)) return 7;
-    return today.difference(monday).inDays;
+    final sunday = DateUtils.dateOnly(_weekStart);
+    final saturday = DateUtils.addDaysToDate(sunday, 6);
+    if (today.isBefore(sunday)) return 0;
+    if (today.isAfter(saturday)) return 7;
+    return today.weekday % 7;
   }
 
   Future<void> _markProfileChangesApplied() async {
@@ -1430,7 +1443,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     if (pending == null) return;
     await _profileChangeTracker.markWeekApplied(
       familyId: widget.familyId,
-      monday: _monday,
+      monday: _weekStart,
       revision: pending.revision,
     );
     if (mounted) setState(() => _profileChanges = null);
@@ -2504,13 +2517,13 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   }
 
   Future<void> _copyMenu() async {
-    final end = _monday.add(const Duration(days: 6));
+    final end = DateUtils.addDaysToDate(_weekStart, 6);
     final buffer = StringBuffer(
-      'Меню на ${_monday.day}.${_monday.month}.${_monday.year}'
+      'Меню на ${_weekStart.day}.${_weekStart.month}.${_weekStart.year}'
       '–${end.day}.${end.month}.${end.year}\n',
     );
     for (var day = 0; day < 7; day++) {
-      final date = _monday.add(Duration(days: day));
+      final date = DateUtils.addDaysToDate(_weekStart, day);
       buffer.writeln('\n${_weekday(day)}, ${date.day}.${date.month}');
       for (final meal in MealTime.dailyOrder) {
         final entry = _entry(day, meal);
@@ -2566,9 +2579,9 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       ],
       replacementIngredients: _ingredientNutrition,
     );
-    final end = _monday.add(const Duration(days: 6));
+    final end = DateUtils.addDaysToDate(_weekStart, 6);
     final buffer = StringBuffer(
-      'Покупки на ${_monday.day}.${_monday.month}.${_monday.year}'
+      'Покупки на ${_weekStart.day}.${_weekStart.month}.${_weekStart.year}'
       '–${end.day}.${end.month}.${end.year}\n',
     );
     if (rows.isEmpty) {
@@ -2714,7 +2727,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final end = _monday.add(const Duration(days: 6));
+    final end = DateUtils.addDaysToDate(_weekStart, 6);
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -2828,7 +2841,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                                       Directionality(
                                         textDirection: TextDirection.ltr,
                                         child: Text(
-                                          '${_monday.day}.${_monday.month}–${end.day}.${end.month}.${end.year}',
+                                          '${_weekStart.day}.${_weekStart.month}–${end.day}.${end.month}.${end.year}',
                                           style: const TextStyle(
                                             color: BrandColors.champagneLight,
                                             fontWeight: FontWeight.w800,
@@ -2971,7 +2984,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   Widget _buildWeekDays() {
     return Column(
       children: List.generate(_menuDayKeys.length, (day) {
-        final date = DateUtils.addDaysToDate(_monday, day);
+        final date = DateUtils.addDaysToDate(_weekStart, day);
         final isToday = DateUtils.isSameDay(date, DateTime.now());
         return Padding(
           key: _menuDayKeys[day],
@@ -3054,7 +3067,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   }
 
   Widget _menuDayButton(int day, MaterialLocalizations localizations) {
-    final date = DateUtils.addDaysToDate(_monday, day);
+    final date = DateUtils.addDaysToDate(_weekStart, day);
     final weekday = localizations.narrowWeekdays[date.weekday % 7];
     final label = localizations.formatFullDate(date);
     return Tooltip(
@@ -3092,12 +3105,12 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   }
 
   String _weekday(int day) => const [
+    'Воскресенье',
     'Понедельник',
     'Вторник',
     'Среда',
     'Четверг',
     'Пятница',
     'Суббота',
-    'Воскресенье',
   ][day];
 }
