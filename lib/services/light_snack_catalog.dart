@@ -17,6 +17,36 @@ class LightSnackCatalog {
       (id: -1004, name: 'Малина', grams: 125.0,
         kcal: 52.0, protein: 1.2, fat: 0.7, carbs: 11.9,
         diets: 'vegan,mediterranean,keto', allergens: ''),
+      (id: -1005, name: 'Клубника', grams: 150.0,
+        kcal: 32.0, protein: 0.7, fat: 0.3, carbs: 7.7,
+        diets: 'vegan,mediterranean,keto', allergens: ''),
+      (id: -1006, name: 'Голубика', grams: 100.0,
+        kcal: 57.0, protein: 0.7, fat: 0.3, carbs: 14.5,
+        diets: 'vegan,mediterranean', allergens: ''),
+      (id: -1007, name: 'Груша', grams: 165.0,
+        kcal: 57.0, protein: 0.4, fat: 0.1, carbs: 15.2,
+        diets: 'vegan,mediterranean', allergens: ''),
+      (id: -1008, name: 'Киви', grams: 150.0,
+        kcal: 61.0, protein: 1.1, fat: 0.5, carbs: 14.7,
+        diets: 'vegan,mediterranean', allergens: ''),
+      (id: -1009, name: 'Грецкие орехи', grams: 28.0,
+        kcal: 654.0, protein: 15.2, fat: 65.2, carbs: 13.7,
+        diets: 'vegan,mediterranean,keto', allergens: 'орехи'),
+      (id: -1010, name: 'Фисташки', grams: 28.0,
+        kcal: 562.0, protein: 20.2, fat: 45.3, carbs: 27.2,
+        diets: 'vegan,mediterranean,keto', allergens: 'орехи'),
+      (id: -1011, name: 'Тыквенные семечки', grams: 28.0,
+        kcal: 559.0, protein: 30.2, fat: 49.1, carbs: 10.7,
+        diets: 'vegan,mediterranean,keto', allergens: ''),
+      (id: -1012, name: 'Творог', grams: 120.0,
+        kcal: 121.0, protein: 17.2, fat: 5.0, carbs: 1.8,
+        diets: 'vegetarian,mediterranean,keto', allergens: 'молоко,лактоза'),
+      (id: -1013, name: 'Яйцо вкрутую', grams: 100.0,
+        kcal: 155.0, protein: 12.6, fat: 10.6, carbs: 1.1,
+        diets: 'vegetarian,mediterranean,keto', allergens: 'яйца'),
+      (id: -1014, name: 'Авокадо', grams: 100.0,
+        kcal: 160.0, protein: 2.0, fat: 14.7, carbs: 8.5,
+        diets: 'vegan,mediterranean,keto', allergens: ''),
     ];
     for (final product in products) {
       final scale = product.grams / 100;
@@ -52,5 +82,5 @@ class LightSnackCatalog {
     }
   }
 
-  static bool contains(int id) => id <= -1001 && id >= -1004;
+  static bool contains(int id) => id <= -1001 && id >= -1014;
 }
