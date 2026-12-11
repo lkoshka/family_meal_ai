@@ -198,6 +198,8 @@
   "есть дома": "available at home",
   "запас проверить вручную": "check stock manually",
   "Список покупок скопирован": "Shopping list copied",
+  "Покупки и запасы": "Shopping & pantry",
+  "Что есть дома и что нужно купить": "What you have and what to buy",
   "Список рассчитан на выбранное количество еды за 7 дней. Из продуктов дома вычитается только точное совпадение названия с известным весом. Покупки ещё не отмечены как совершённые.": "The list is calculated for the selected meals over 7 days. Food at home is deducted only when the name matches exactly and its weight is known. Items are not marked as purchased yet.",
   "Выберите рецепты на неделю": "Choose recipes for the week",
   "Есть": "Available",
