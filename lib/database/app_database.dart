@@ -58,10 +58,28 @@ class PantryProducts extends Table {
   DateTimeColumn get expirationDate => dateTime().nullable()();
 }
 
+@TableIndex(
+  name: 'food_products_normalized_name_idx',
+  columns: {#normalizedName},
+)
+@TableIndex(
+  name: 'food_products_normalized_name_en_idx',
+  columns: {#normalizedNameEn},
+)
+@TableIndex(
+  name: 'food_products_source_source_id_idx',
+  columns: {#source, #sourceId},
+)
 class FoodProducts extends Table {
   IntColumn get id => integer().autoIncrement()();
 
   TextColumn get name => text().unique()();
+
+  TextColumn get nameEn => text().nullable()();
+
+  TextColumn get normalizedName => text().withDefault(const Constant(''))();
+
+  TextColumn get normalizedNameEn => text().nullable()();
 
   TextColumn get state => text()();
 
@@ -82,24 +100,59 @@ class FoodProducts extends Table {
   RealColumn get gramsPerMl => real().nullable()();
 }
 
+@TableIndex(
+  name: 'food_product_aliases_normalized_alias_idx',
+  columns: {#normalizedAlias},
+)
+@TableIndex(
+  name: 'food_product_aliases_food_product_id_idx',
+  columns: {#foodProductId},
+)
 class FoodProductAliases extends Table {
   IntColumn get id => integer().autoIncrement()();
 
   IntColumn get foodProductId => integer()();
 
   TextColumn get alias => text().unique()();
+
+  TextColumn get normalizedAlias => text().withDefault(const Constant(''))();
+
+  TextColumn get locale => text().withDefault(const Constant('ru'))();
 }
 
+@TableIndex(
+  name: 'unknown_food_products_normalized_name_idx',
+  columns: {#normalizedName},
+)
+@TableIndex(name: 'unknown_food_products_status_idx', columns: {#status})
+@TableIndex(
+  name: 'unknown_food_products_resolved_food_product_id_idx',
+  columns: {#resolvedFoodProductId},
+)
 class UnknownFoodProducts extends Table {
   IntColumn get id => integer().autoIncrement()();
 
   TextColumn get name => text().unique()();
+
+  TextColumn get normalizedName => text().withDefault(const Constant(''))();
 
   TextColumn get status => text().withDefault(const Constant('pending'))();
 
   IntColumn get resolvedFoodProductId => integer().nullable()();
 
   DateTimeColumn get firstSeenAt => dateTime()();
+}
+
+class CatalogMetadata extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  TextColumn get catalogVersion => text()();
+
+  DateTimeColumn get importedAt => dateTime()();
+
+  TextColumn get source => text()();
+
+  TextColumn get sourceHash => text()();
 }
 
 class Recipes extends Table {
@@ -157,6 +210,7 @@ class RecipeIngredients extends Table {
     FoodProducts,
     FoodProductAliases,
     UnknownFoodProducts,
+    CatalogMetadata,
     Recipes,
     RecipeIngredients,
   ],
@@ -170,8 +224,19 @@ class AppDatabase extends _$AppDatabase {
 
   AppDatabase._internal() : super(_openConnection());
 
+  AppDatabase.forTesting(super.executor);
+
   @override
-  int get schemaVersion => 15;
+  Future<void> close() async {
+    if (identical(_instance, this)) {
+      _instance = null;
+    }
+
+    await super.close();
+  }
+
+  @override
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -248,6 +313,36 @@ class AppDatabase extends _$AppDatabase {
           unknownFoodProducts.resolvedFoodProductId,
         );
       }
+
+      if (from < 16) {
+        await m.createTable(catalogMetadata);
+
+        await m.addColumn(foodProducts, foodProducts.nameEn);
+        await m.addColumn(foodProducts, foodProducts.normalizedName);
+        await m.addColumn(foodProducts, foodProducts.normalizedNameEn);
+
+        await m.addColumn(
+          foodProductAliases,
+          foodProductAliases.normalizedAlias,
+        );
+        await m.addColumn(foodProductAliases, foodProductAliases.locale);
+
+        await m.addColumn(
+          unknownFoodProducts,
+          unknownFoodProducts.normalizedName,
+        );
+
+        await _backfillNormalizedCatalogFields();
+
+        await m.createIndex(foodProductsNormalizedNameIdx);
+        await m.createIndex(foodProductsNormalizedNameEnIdx);
+        await m.createIndex(foodProductsSourceSourceIdIdx);
+        await m.createIndex(foodProductAliasesNormalizedAliasIdx);
+        await m.createIndex(foodProductAliasesFoodProductIdIdx);
+        await m.createIndex(unknownFoodProductsNormalizedNameIdx);
+        await m.createIndex(unknownFoodProductsStatusIdx);
+        await m.createIndex(unknownFoodProductsResolvedFoodProductIdIdx);
+      }
     },
   );
 
@@ -255,21 +350,188 @@ class AppDatabase extends _$AppDatabase {
     return select(foodProducts).get();
   }
 
-  String _normalizeFoodProductName(String value) {
-    return value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  Future<CatalogMetadataData?> getLatestCatalogMetadata() {
+    return (select(catalogMetadata)
+          ..orderBy([(table) => OrderingTerm.desc(table.id)])
+          ..limit(1))
+        .getSingleOrNull();
   }
 
-  Future<FoodProduct?> getFoodProductByName(String name) async {
-    final normalizedName = _normalizeFoodProductName(name);
+  Future<bool> isCatalogMetadataMatching({
+    required String catalogVersion,
+    required String source,
+    required String sourceHash,
+  }) async {
+    final metadata =
+        await (select(catalogMetadata)
+              ..where((table) => table.source.equals(source))
+              ..orderBy([(table) => OrderingTerm.desc(table.id)])
+              ..limit(1))
+            .getSingleOrNull();
+
+    return metadata?.catalogVersion == catalogVersion &&
+        metadata?.source == source &&
+        metadata?.sourceHash == sourceHash;
+  }
+
+  Future<int> saveCatalogMetadata({
+    required String catalogVersion,
+    required String source,
+    required String sourceHash,
+  }) {
+    return into(catalogMetadata).insert(
+      CatalogMetadataCompanion.insert(
+        catalogVersion: catalogVersion,
+        importedAt: DateTime.now(),
+        source: source,
+        sourceHash: sourceHash,
+      ),
+    );
+  }
+
+  static String normalizeSearchText(String value) {
+    final trimmed = value.trim();
+    final collapsed = trimmed.replaceAll(RegExp(r'\s+'), ' ');
+    return collapsed.toLowerCase();
+  }
+
+  Future<void> _backfillNormalizedCatalogFields() async {
     final products = await select(foodProducts).get();
 
     for (final product in products) {
-      if (_normalizeFoodProductName(product.name) == normalizedName) {
-        return product;
+      final normalizedName = normalizeSearchText(product.name);
+      final normalizedNameEn = product.nameEn == null
+          ? null
+          : normalizeSearchText(product.nameEn!);
+
+      if (product.normalizedName.isEmpty ||
+          product.normalizedName != normalizedName ||
+          (product.normalizedNameEn == null && normalizedNameEn != null) ||
+          (product.normalizedNameEn != null &&
+              product.normalizedNameEn != normalizedNameEn)) {
+        await (update(
+          foodProducts,
+        )..where((table) => table.id.equals(product.id))).write(
+          FoodProductsCompanion(
+            normalizedName: Value(normalizedName),
+            normalizedNameEn: Value(normalizedNameEn),
+          ),
+        );
       }
     }
 
-    return null;
+    final aliases = await select(foodProductAliases).get();
+
+    for (final aliasRow in aliases) {
+      final normalizedAlias = normalizeSearchText(aliasRow.alias);
+      final locale = aliasRow.locale.isEmpty ? 'ru' : aliasRow.locale;
+
+      if (aliasRow.normalizedAlias.isEmpty ||
+          aliasRow.normalizedAlias != normalizedAlias ||
+          aliasRow.locale != locale) {
+        await (update(
+          foodProductAliases,
+        )..where((table) => table.id.equals(aliasRow.id))).write(
+          FoodProductAliasesCompanion(
+            normalizedAlias: Value(normalizedAlias),
+            locale: Value(locale),
+          ),
+        );
+      }
+    }
+
+    final unknownProducts = await select(unknownFoodProducts).get();
+
+    for (final unknown in unknownProducts) {
+      final normalizedName = normalizeSearchText(unknown.name);
+
+      if (unknown.normalizedName.isEmpty ||
+          unknown.normalizedName != normalizedName) {
+        await (update(
+          unknownFoodProducts,
+        )..where((table) => table.id.equals(unknown.id))).write(
+          UnknownFoodProductsCompanion(normalizedName: Value(normalizedName)),
+        );
+      }
+    }
+  }
+
+  Future<FoodProduct?> getFoodProductByName(String name) async {
+    final normalizedName = normalizeSearchText(name);
+
+    return (select(foodProducts)
+          ..where(
+            (table) =>
+                table.normalizedName.equals(normalizedName) |
+                table.normalizedNameEn.equals(normalizedName),
+          )
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<FoodProduct?> getFoodProductByCatalogId({
+    required String source,
+    required String sourceId,
+  }) {
+    return (select(foodProducts)
+          ..where(
+            (table) =>
+                table.source.equals(source) & table.sourceId.equals(sourceId),
+          )
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<FoodProduct?> getFoodProductByExactName(String name) {
+    return (select(foodProducts)
+          ..where((table) => table.name.equals(name))
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<List<FoodProduct>> searchFoodProducts(
+    String query, {
+    int limit = 20,
+  }) async {
+    final normalized = normalizeSearchText(query);
+    if (normalized.length < 2 || limit < 1) {
+      return const <FoodProduct>[];
+    }
+    // Remove LIKE wildcards from user input. The query remains a bound SQL value.
+    final literal = normalized.replaceAll(RegExp(r'[%_]'), '');
+    if (literal.length < 2) {
+      return const <FoodProduct>[];
+    }
+    final starts =
+        await (select(foodProducts)
+              ..where(
+                (table) =>
+                    table.normalizedName.like('$literal%') |
+                    table.normalizedNameEn.like('$literal%'),
+              )
+              ..orderBy([(table) => OrderingTerm.asc(table.normalizedName)])
+              ..limit(limit))
+            .get();
+    if (starts.length >= limit) {
+      return starts;
+    }
+    final contains =
+        await (select(foodProducts)
+              ..where(
+                (table) =>
+                    table.normalizedName.like('%$literal%') |
+                    table.normalizedNameEn.like('%$literal%'),
+              )
+              ..orderBy([(table) => OrderingTerm.asc(table.normalizedName)])
+              ..limit(limit + starts.length))
+            .get();
+    final seen = starts.map((product) => product.id).toSet();
+    return [
+      ...starts,
+      ...contains
+          .where((product) => seen.add(product.id))
+          .take(limit - starts.length),
+    ];
   }
 
   Future<int> addFoodProduct({
@@ -278,15 +540,24 @@ class AppDatabase extends _$AppDatabase {
     required String category,
     required String source,
     String? sourceId,
+    String? nameEn,
     required double caloriesPer100g,
     required double proteinPer100g,
     required double fatPer100g,
     required double carbsPer100g,
     double? gramsPerMl,
   }) {
+    final normalizedName = normalizeSearchText(name);
+    final normalizedNameEn = nameEn == null
+        ? null
+        : normalizeSearchText(nameEn);
+
     return into(foodProducts).insert(
       FoodProductsCompanion.insert(
         name: name,
+        nameEn: Value(nameEn),
+        normalizedName: Value(normalizedName),
+        normalizedNameEn: Value(normalizedNameEn),
         state: state,
         category: Value(category),
         source: Value(source),
@@ -306,14 +577,23 @@ class AppDatabase extends _$AppDatabase {
     required String category,
     required String source,
     String? sourceId,
+    String? nameEn,
     required double caloriesPer100g,
     required double proteinPer100g,
     required double fatPer100g,
     required double carbsPer100g,
     double? gramsPerMl,
   }) {
+    final normalizedNameEn = nameEn == null
+        ? null
+        : normalizeSearchText(nameEn);
+
     return (update(foodProducts)..where((table) => table.id.equals(id))).write(
       FoodProductsCompanion(
+        nameEn: nameEn == null ? const Value.absent() : Value(nameEn),
+        normalizedNameEn: nameEn == null
+            ? const Value.absent()
+            : Value(normalizedNameEn),
         state: Value(state),
         category: Value(category),
         source: Value(source),
@@ -330,31 +610,36 @@ class AppDatabase extends _$AppDatabase {
   Future<int> addFoodProductAlias({
     required int foodProductId,
     required String alias,
+    String locale = 'ru',
   }) {
     return into(foodProductAliases).insert(
       FoodProductAliasesCompanion.insert(
         foodProductId: foodProductId,
         alias: alias,
+        normalizedAlias: Value(normalizeSearchText(alias)),
+        locale: Value(locale),
       ),
       mode: InsertMode.insertOrIgnore,
     );
   }
 
   Future<FoodProduct?> getFoodProductByAlias(String alias) async {
-    final normalizedAlias = _normalizeFoodProductName(alias);
-    final aliases = await select(foodProductAliases).get();
+    final normalizedAlias = normalizeSearchText(alias);
 
-    for (final aliasRow in aliases) {
-      if (_normalizeFoodProductName(aliasRow.alias) != normalizedAlias) {
-        continue;
-      }
+    final aliasRecord =
+        await (select(foodProductAliases)
+              ..where((table) => table.normalizedAlias.equals(normalizedAlias))
+              ..limit(1))
+            .getSingleOrNull();
 
-      return (select(foodProducts)
-            ..where((table) => table.id.equals(aliasRow.foodProductId)))
-          .getSingleOrNull();
+    if (aliasRecord == null) {
+      return null;
     }
 
-    return null;
+    return (select(foodProducts)
+          ..where((table) => table.id.equals(aliasRecord.foodProductId))
+          ..limit(1))
+        .getSingleOrNull();
   }
 
   Future<FoodProduct?> getFoodProductByNameOrAlias(String name) async {
@@ -368,18 +653,21 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<int?> addUnknownFoodProductIfNeeded(String name) async {
-    final normalizedName = _normalizeFoodProductName(name);
-    final unknowns = await select(unknownFoodProducts).get();
+    final normalizedName = normalizeSearchText(name);
+    final unknowns =
+        await (select(unknownFoodProducts)
+              ..where((table) => table.normalizedName.equals(normalizedName))
+              ..limit(1))
+            .get();
 
-    for (final item in unknowns) {
-      if (_normalizeFoodProductName(item.name) == normalizedName) {
-        return null;
-      }
+    if (unknowns.isNotEmpty) {
+      return null;
     }
 
     return into(unknownFoodProducts).insert(
       UnknownFoodProductsCompanion.insert(
         name: name.trim(),
+        normalizedName: Value(normalizedName),
         firstSeenAt: DateTime.now(),
       ),
     );
@@ -515,6 +803,7 @@ class AppDatabase extends _$AppDatabase {
     required String amount,
     required String unit,
     DateTime? expirationDate,
+    double? weightGrams,
   }) {
     return into(pantryProducts).insert(
       PantryProductsCompanion.insert(
@@ -522,6 +811,7 @@ class AppDatabase extends _$AppDatabase {
         name: name,
         amount: amount,
         unit: unit,
+        weightGrams: Value(weightGrams),
         expirationDate: Value(expirationDate),
       ),
     );
@@ -606,6 +896,40 @@ class AppDatabase extends _$AppDatabase {
         allergens: Value(allergens),
       ),
     );
+  }
+
+  /// Refreshes an app-provided recipe without changing its id. User-created
+  /// recipes are protected by the isBuiltIn predicate.
+  Future<int> updateBuiltInRecipe({
+    required int id,
+    required String description,
+    required String instructions,
+    required int prepMinutes,
+    required int servings,
+    required double caloriesPerServing,
+    required double proteinPerServing,
+    required double fatPerServing,
+    required double carbsPerServing,
+    required String dietTypes,
+    required String allergens,
+  }) {
+    return (update(
+          recipes,
+        )..where((table) => table.id.equals(id) & table.isBuiltIn.equals(true)))
+        .write(
+          RecipesCompanion(
+            description: Value(description),
+            instructions: Value(instructions),
+            prepMinutes: Value(prepMinutes),
+            servings: Value(servings),
+            caloriesPerServing: Value(caloriesPerServing),
+            proteinPerServing: Value(proteinPerServing),
+            fatPerServing: Value(fatPerServing),
+            carbsPerServing: Value(carbsPerServing),
+            dietTypes: Value(dietTypes),
+            allergens: Value(allergens),
+          ),
+        );
   }
 
   Future<List<Recipe>> getAllRecipes() {

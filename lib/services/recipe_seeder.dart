@@ -10,6 +10,15 @@ class RecipeSeeder {
       final ingredients = await database.getRecipeIngredients(recipe.id);
 
       for (final ingredient in ingredients) {
+        // New offline recipes already contain measured weights and nutrition.
+        // Avoid repeated lookups and creating spurious unknown food records.
+        if (ingredient.weightGrams != null &&
+            ingredient.caloriesPer100g != null &&
+            ingredient.proteinPer100g != null &&
+            ingredient.fatPer100g != null &&
+            ingredient.carbsPer100g != null) {
+          continue;
+        }
         final nutrition = await database.getFoodProductByNameOrAlias(
           ingredient.name,
         );

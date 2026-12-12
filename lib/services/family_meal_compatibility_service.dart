@@ -9,7 +9,9 @@ class MemberMealCompatibility {
   final String memberName;
   final MealCompatibilityLevel level;
   final List<String> hardRestrictions;
+  final Map<String, String> allergyIngredientMatches;
   final List<String> dislikedMatches;
+  final Map<String, String> dislikedIngredientMatches;
   final List<String> likedMatches;
   final List<String> adaptationSuggestions;
 
@@ -18,7 +20,9 @@ class MemberMealCompatibility {
     required this.memberName,
     required this.level,
     required this.hardRestrictions,
+    this.allergyIngredientMatches = const {},
     required this.dislikedMatches,
+    this.dislikedIngredientMatches = const {},
     required this.likedMatches,
     required this.adaptationSuggestions,
   });
@@ -72,7 +76,9 @@ class FamilyMealCompatibilityService {
     required List<RecipeIngredient> ingredients,
   }) {
     final hardRestrictions = <String>[];
+    final allergyIngredientMatches = <String, String>{};
     final dislikedMatches = <String>[];
+    final dislikedIngredientMatches = <String, String>{};
     final likedMatches = <String>[];
     final adaptationSuggestions = <String>[];
 
@@ -88,8 +94,14 @@ class FamilyMealCompatibilityService {
     final recipeAllergens = _splitTags(recipe.allergens);
 
     for (final allergy in allergies) {
-      if (_matchesAny(recipeAllergens, allergy) ||
-          _matchesIngredient(ingredientNames, allergy)) {
+      var exactIngredientFound = false;
+      for (final ingredient in ingredients) {
+        if (_matchesIngredient([_normalize(ingredient.name)], allergy)) {
+          allergyIngredientMatches[ingredient.name] = allergy;
+          exactIngredientFound = true;
+        }
+      }
+      if (_matchesAny(recipeAllergens, allergy) && !exactIngredientFound) {
         hardRestrictions.add('аллергия: $allergy');
       }
     }
@@ -119,6 +131,12 @@ class FamilyMealCompatibilityService {
       if (_matchesIngredient(ingredientNames, disliked)) {
         dislikedMatches.add(disliked);
 
+        for (final ingredient in ingredients) {
+          if (_matchesIngredient([_normalize(ingredient.name)], disliked)) {
+            dislikedIngredientMatches[ingredient.name] = disliked;
+          }
+        }
+
         adaptationSuggestions.add(
           _dislikedFoodAdaptation(disliked, dietType: member.dietType),
         );
@@ -135,7 +153,9 @@ class FamilyMealCompatibilityService {
 
     if (hardRestrictions.isNotEmpty) {
       level = MealCompatibilityLevel.incompatible;
-    } else if (dietNeedsAdaptation || dislikedMatches.isNotEmpty) {
+    } else if (dietNeedsAdaptation ||
+        dislikedMatches.isNotEmpty ||
+        allergyIngredientMatches.isNotEmpty) {
       level = MealCompatibilityLevel.needsAdaptation;
     } else {
       level = MealCompatibilityLevel.compatible;
@@ -146,7 +166,9 @@ class FamilyMealCompatibilityService {
       memberName: member.name,
       level: level,
       hardRestrictions: hardRestrictions,
+      allergyIngredientMatches: allergyIngredientMatches,
       dislikedMatches: dislikedMatches,
+      dislikedIngredientMatches: dislikedIngredientMatches,
       likedMatches: likedMatches,
       adaptationSuggestions: adaptationSuggestions.toSet().toList(),
     );
@@ -277,6 +299,19 @@ class FamilyMealCompatibilityService {
       return 'пасту заменить на другой подходящий гарнир';
     }
 
+    if (_containsAny(food, [
+      'морепродукт',
+      'кревет',
+      'кальмар',
+      'миди',
+      'краб',
+      'омар',
+      'гребеш',
+      'осьминог',
+    ])) {
+      return 'морепродукты заменить на белую рыбу, курицу, индейку или тофу';
+    }
+
     return 'заменить нелюбимый продукт "$disliked" подходящим аналогом';
   }
 
@@ -372,13 +407,37 @@ class FamilyMealCompatibilityService {
 
   static bool _matchesIngredient(List<String> ingredients, String target) {
     final normalizedTarget = _normalize(target);
+    final relatedTargets = _relatedIngredientTerms(normalizedTarget);
 
     return ingredients.any(
-      (ingredient) =>
-          ingredient == normalizedTarget ||
-          ingredient.contains(normalizedTarget) ||
-          normalizedTarget.contains(ingredient),
+      (ingredient) => relatedTargets.any(
+        (related) =>
+            ingredient == related ||
+            ingredient.contains(related) ||
+            related.contains(ingredient),
+      ),
     );
+  }
+
+  static Set<String> _relatedIngredientTerms(String target) {
+    const groups = <List<String>>[
+      [
+        'морепродукт',
+        'кревет',
+        'кальмар',
+        'миди',
+        'краб',
+        'омар',
+        'гребеш',
+        'осьминог',
+      ],
+    ];
+    for (final group in groups) {
+      if (group.any(target.contains)) {
+        return group.toSet();
+      }
+    }
+    return {target};
   }
 
   static bool _containsAny(String value, List<String> variants) {

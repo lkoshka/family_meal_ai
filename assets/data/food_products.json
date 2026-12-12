@@ -1,6 +1,14 @@
 [
     {
         "name":  "Куриная грудка",
+        "nameEn":  "Chicken breast",
+        "aliases":  [
+            {"name": "куриная грудка", "locale": "ru"},
+            {"name": "куриное филе", "locale": "ru"},
+            {"name": "филе курицы", "locale": "ru"},
+            {"name": "грудка куриная", "locale": "ru"},
+            {"name": "куриная грудка без кожи", "locale": "ru"}
+        ],
         "state":  "raw",
         "caloriesPer100g":  106,
         "proteinPer100g":  22.5,
@@ -13,6 +21,8 @@
     },
     {
         "name":  "Куриное филе",
+        "nameEn":  "Chicken fillet",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  165,
         "proteinPer100g":  31,
@@ -25,6 +35,8 @@
     },
     {
         "name":  "Курица",
+        "nameEn":  "Chicken",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  165,
         "proteinPer100g":  31,
@@ -37,6 +49,8 @@
     },
     {
         "name":  "Филе индейки",
+        "nameEn":  "Turkey fillet",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  135,
         "proteinPer100g":  29,
@@ -49,6 +63,8 @@
     },
     {
         "name":  "Лосось",
+        "nameEn":  "Salmon",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  208,
         "proteinPer100g":  20,
@@ -61,6 +77,8 @@
     },
     {
         "name":  "Филе белой рыбы",
+        "nameEn":  "White fish fillet",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  100,
         "proteinPer100g":  22,
@@ -73,6 +91,8 @@
     },
     {
         "name":  "Говядина",
+        "nameEn":  "Beef",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  187,
         "proteinPer100g":  26,
@@ -85,6 +105,8 @@
     },
     {
         "name":  "Рис",
+        "nameEn":  "Rice",
+        "aliases":  [],
         "state":  "dry",
         "caloriesPer100g":  360,
         "proteinPer100g":  7,
@@ -97,6 +119,8 @@
     },
     {
         "name":  "Гречка",
+        "nameEn":  "Buckwheat",
+        "aliases":  [],
         "state":  "dry",
         "caloriesPer100g":  343,
         "proteinPer100g":  13,
@@ -109,6 +133,8 @@
     },
     {
         "name":  "Кускус",
+        "nameEn":  "Couscous",
+        "aliases":  [],
         "state":  "dry",
         "caloriesPer100g":  376,
         "proteinPer100g":  12.8,
@@ -121,6 +147,8 @@
     },
     {
         "name":  "Чечевица",
+        "nameEn":  "Lentils",
+        "aliases":  [],
         "state":  "dry",
         "caloriesPer100g":  353,
         "proteinPer100g":  25,
@@ -133,6 +161,8 @@
     },
     {
         "name":  "Паста",
+        "nameEn":  "Pasta",
+        "aliases":  [],
         "state":  "dry",
         "caloriesPer100g":  350,
         "proteinPer100g":  12,
@@ -145,6 +175,8 @@
     },
     {
         "name":  "Картофель",
+        "nameEn":  "Potato",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  77,
         "proteinPer100g":  2,
@@ -157,6 +189,8 @@
     },
     {
         "name":  "Морковь",
+        "nameEn":  "Carrot",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  41,
         "proteinPer100g":  0.9,
@@ -169,6 +203,8 @@
     },
     {
         "name":  "Лук",
+        "nameEn":  "Onion",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  40,
         "proteinPer100g":  1.1,
@@ -181,6 +217,8 @@
     },
     {
         "name":  "Кабачок",
+        "nameEn":  "Zucchini",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  17,
         "proteinPer100g":  1.2,
@@ -193,6 +231,8 @@
     },
     {
         "name":  "Брокколи",
+        "nameEn":  "Broccoli",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  34,
         "proteinPer100g":  2.8,
@@ -205,6 +245,8 @@
     },
     {
         "name":  "Перец",
+        "nameEn":  "Bell pepper",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  31,
         "proteinPer100g":  1,
@@ -217,6 +259,8 @@
     },
     {
         "name":  "Баклажан",
+        "nameEn":  "Eggplant",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  25,
         "proteinPer100g":  1,
@@ -229,6 +273,8 @@
     },
     {
         "name":  "Томаты",
+        "nameEn":  "Tomatoes",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  18,
         "proteinPer100g":  0.9,
@@ -241,6 +287,8 @@
     },
     {
         "name":  "Томатный соус",
+        "nameEn":  "Tomato sauce",
+        "aliases":  [],
         "state":  "raw",
         "caloriesPer100g":  35,
         "proteinPer100g":  1.5,
@@ -253,6 +301,8 @@
     },
     {
         "name":  "Пармезан",
+        "nameEn":  "Parmesan cheese",
+        "aliases":  [],
         "state":  "asSold",
         "caloriesPer100g":  431,
         "proteinPer100g":  38,
@@ -265,6 +315,8 @@
     },
     {
         "name":  "Оливковое масло",
+        "nameEn":  "Olive oil",
+        "aliases":  [],
         "state":  "asSold",
         "caloriesPer100g":  884,
         "proteinPer100g":  0,

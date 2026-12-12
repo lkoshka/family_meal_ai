@@ -1,6 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:family_meal_ai/localization/app_material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/app_database.dart';
+import '../services/app_backup_service.dart';
+import '../theme/app_theme.dart';
 import 'family_members_screen.dart';
 
 class CreateFamilyScreen extends StatefulWidget {
@@ -39,6 +42,18 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
 
     try {
       final familyId = await _database.createFamily(familyName);
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setInt(
+        AppBackupService.lastFamilyPreferenceKey,
+        familyId,
+      );
+
+      if (!mounted) {
+        return;
+      }
+
+      FocusManager.instance.primaryFocus?.unfocus();
+      await Future<void>.delayed(const Duration(milliseconds: 120));
 
       if (!mounted) {
         return;
@@ -68,63 +83,89 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Создание семьи')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('👨‍👩‍👧‍👦', style: TextStyle(fontSize: 48)),
-
-              const SizedBox(height: 20),
-
-              const Text(
-                'Создадим вашу семью',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-              ),
-
-              const SizedBox(height: 12),
-
-              const Text(
-                'Введите название семьи. Его можно будет изменить позже.',
-                style: TextStyle(fontSize: 16),
-              ),
-
-              const SizedBox(height: 32),
-
-              TextField(
-                controller: _familyNameController,
-                decoration: const InputDecoration(
-                  labelText: 'Название семьи',
-                  hintText: 'Например: Наша семья',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-
-              const Spacer(),
-
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _saving ? null : _createFamily,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    child: _saving
-                        ? const SizedBox(
-                            height: 22,
-                            width: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text(
-                            'Сохранить и продолжить',
-                            style: TextStyle(fontSize: 18),
+    return Theme(
+      data: AppTheme.brandDark(context),
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Создание семьи')),
+        body: BrandedPageBackground(
+          child: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: BrandColors.emeraldLight.withValues(alpha: .72),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: BrandColors.champagne.withValues(alpha: .4),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.groups_2_rounded,
+                          size: 52,
+                          color: BrandColors.champagne,
+                        ),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'Создадим вашу семью',
+                          style: TextStyle(
+                            color: BrandColors.champagneLight,
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
                           ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Введите название семьи. Его можно будет изменить позже.',
+                          style: TextStyle(
+                            color: BrandColors.mutedOnDark,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        TextField(
+                          controller: _familyNameController,
+                          decoration: InputDecoration(
+                            labelText: context.tr('Название семьи'),
+                            hintText: context.tr('Например: Наша семья'),
+                            prefixIcon: const Icon(Icons.home_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _saving ? null : _createFamily,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              child: _saving
+                                  ? const SizedBox(
+                                      height: 22,
+                                      width: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Сохранить и продолжить',
+                                      style: TextStyle(fontSize: 18),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

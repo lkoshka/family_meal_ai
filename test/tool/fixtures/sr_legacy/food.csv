@@ -1,0 +1,4 @@
+fdc_id,description,data_type,food_category_id
+6,Same name,sr_legacy_food,1
+8,Legacy food,sr_legacy_food,1
+9,Excluded food,survey_fndds_food,1
