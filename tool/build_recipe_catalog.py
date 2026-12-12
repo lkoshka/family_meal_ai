@@ -182,10 +182,10 @@ def compile_recipes():
 if __name__ == '__main__':
   output = ROOT/'assets/data/recipe_catalog.json'
   recipes=compile_recipes()
-  output.write_text(json.dumps(recipes,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-  raw=output.read_bytes()
+  raw=(json.dumps(recipes,ensure_ascii=False,indent=2)+'\n').encode('utf-8')
+  output.write_bytes(raw)
   manifest={'catalogVersion':'ru-curated-v3-2026-11-07','source':'offline_recipes',
     'sourceHash':hashlib.sha256(raw).hexdigest(),'recipeCount':len(recipes)}
-  (ROOT/'assets/data/recipe_catalog_manifest.json').write_text(
-    json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+  (ROOT/'assets/data/recipe_catalog_manifest.json').write_bytes(
+    (json.dumps(manifest,ensure_ascii=False,indent=2)+'\n').encode('utf-8'))
   print('recipes',len(recipes),'bytes',len(raw),'sha256',hashlib.sha256(raw).hexdigest())
