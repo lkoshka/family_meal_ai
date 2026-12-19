@@ -1,7 +1,10 @@
 import 'dart:convert';
 
+import 'package:drift/native.dart';
+import 'package:family_meal_ai/database/app_database.dart';
 import 'package:family_meal_ai/localization/app_locale_controller.dart';
 import 'package:family_meal_ai/localization/app_translations.dart';
+import 'package:family_meal_ai/services/food_product_seeder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -45,6 +48,45 @@ void main() {
       ),
       const Locale('ru'),
     );
+  });
+
+  test('Hebrew food queries find bundled USDA products offline', () async {
+    final database = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(database.close);
+    await FoodProductSeeder.seedIfNeeded(database);
+    await FoodProductSeeder.seedIfNeeded(
+      database,
+      manifestAsset: 'assets/data/usda_catalog_manifest.json',
+      productsAsset: 'assets/data/usda_food_products.json',
+    );
+
+    const hebrew = Locale('he');
+    const products = {
+      'אבוקדו': '171705',
+      'ביצה': '171287',
+      'יוגורט טבעי': '171284',
+      'מלפפון': '168409',
+      'שיבולת שועל': '2346396',
+      'טחינה גולמית': '168604',
+    };
+    final translations = AppTranslations.instance;
+    for (final product in products.entries) {
+      final query = translations.canonicalFoodQuery(product.key, hebrew);
+      final matches = await database.searchFoodProducts(query);
+      expect(matches, isNotEmpty, reason: product.key);
+      expect(matches.first.sourceId, product.value, reason: product.key);
+      expect(
+        translations.localizedFoodName(
+          name: matches.first.name,
+          locale: hebrew,
+        ),
+        product.key,
+      );
+    }
+
+    final chicken = translations.canonicalFoodQuery('חזה עוף', hebrew);
+    final matches = await database.searchFoodProducts(chicken);
+    expect(matches.first.sourceId, '2646170');
   });
 
   test('profile and weight progress copy is localized', () {
