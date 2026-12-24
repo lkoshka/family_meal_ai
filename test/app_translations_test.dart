@@ -64,6 +64,7 @@ void main() {
     const products = {
       'אבוקדו': '171705',
       'ביצה': '171287',
+      'ביצים': '748967',
       'יוגורט טבעי': '171284',
       'מלפפון': '168409',
       'שיבולת שועל': '2346396',
@@ -87,6 +88,23 @@ void main() {
     final chicken = translations.canonicalFoodQuery('חזה עוף', hebrew);
     final matches = await database.searchFoodProducts(chicken);
     expect(matches.first.sourceId, '2646170');
+
+    final yogurt = await database.getFoodProductsByExactNames(
+      translations.matchingHebrewFoodNames('יוגורט'),
+    );
+    expect(yogurt.map((item) => item.sourceId), contains('171284'));
+    final cheeses = await database.getFoodProductsByExactNames(
+      translations.matchingHebrewFoodNames('גבינת'),
+    );
+    expect(
+      cheeses.map((item) => item.sourceId),
+      containsAll(['173420', '170845', '328637']),
+    );
+    final avocado = await database.searchFoodProducts(
+      'avocado',
+      restrictToNames: translations.hebrewFoodNames,
+    );
+    expect(avocado.first.sourceId, '171705');
   });
 
   test('profile and weight progress copy is localized', () {

@@ -489,9 +489,21 @@ class AppDatabase extends _$AppDatabase {
         .getSingleOrNull();
   }
 
+  Future<List<FoodProduct>> getFoodProductsByExactNames(
+    List<String> names,
+  ) async {
+    if (names.isEmpty) return const [];
+    final products = await (select(
+      foodProducts,
+    )..where((table) => table.name.isIn(names))).get();
+    final byName = {for (final product in products) product.name: product};
+    return [for (final name in names) ?byName[name]];
+  }
+
   Future<List<FoodProduct>> searchFoodProducts(
     String query, {
     int limit = 20,
+    Iterable<String>? restrictToNames,
   }) async {
     final normalized = normalizeSearchText(query);
     if (normalized.length < 2 || limit < 1) {
@@ -502,13 +514,18 @@ class AppDatabase extends _$AppDatabase {
     if (literal.length < 2) {
       return const <FoodProduct>[];
     }
+    Expression<bool> matches($FoodProductsTable table, String pattern) {
+      final match =
+          table.normalizedName.like(pattern) |
+          table.normalizedNameEn.like(pattern);
+      return restrictToNames == null
+          ? match
+          : match & table.name.isIn(restrictToNames);
+    }
+
     final starts =
         await (select(foodProducts)
-              ..where(
-                (table) =>
-                    table.normalizedName.like('$literal%') |
-                    table.normalizedNameEn.like('$literal%'),
-              )
+              ..where((table) => matches(table, '$literal%'))
               ..orderBy([(table) => OrderingTerm.asc(table.normalizedName)])
               ..limit(limit))
             .get();
@@ -517,11 +534,7 @@ class AppDatabase extends _$AppDatabase {
     }
     final contains =
         await (select(foodProducts)
-              ..where(
-                (table) =>
-                    table.normalizedName.like('%$literal%') |
-                    table.normalizedNameEn.like('%$literal%'),
-              )
+              ..where((table) => matches(table, '%$literal%'))
               ..orderBy([(table) => OrderingTerm.asc(table.normalizedName)])
               ..limit(limit + starts.length))
             .get();

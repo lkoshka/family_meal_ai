@@ -131,6 +131,22 @@ class AppTranslations {
     }
   }
 
+  Iterable<String> get hebrewFoodNames => _foodNames['he']!.keys;
+
+  List<String> matchingHebrewFoodNames(String query) {
+    final normalized = _normalize(query);
+    if (normalized.length < 2) return const [];
+
+    final names = _reverseFoodNames['he']!;
+    return {
+      ?names[normalized],
+      for (final entry in names.entries)
+        if (entry.key.startsWith(normalized)) entry.value,
+      for (final entry in names.entries)
+        if (entry.key.contains(normalized)) entry.value,
+    }.toList();
+  }
+
   /// Converts a known translated food name back to the Russian canonical key.
   String canonicalFoodQuery(String query, Locale locale) {
     final reverse = _reverseFoodNames[locale.languageCode];
