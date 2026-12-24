@@ -24,6 +24,9 @@ class CatalogProductPicker extends StatefulWidget {
 }
 
 class _CatalogProductPickerState extends State<CatalogProductPicker> {
+  static final _hebrewLetter = RegExp(r'[\u05d0-\u05ea]');
+  static const _suggestionLimit = 20;
+
   Timer? _debounce;
   int _searchToken = 0;
   bool _ready = false;
@@ -31,6 +34,10 @@ class _CatalogProductPickerState extends State<CatalogProductPicker> {
   String? _error;
   List<FoodProduct> _matches = const [];
   String? _selectedDisplayText;
+
+  Locale _suggestionLocale(String query) => _hebrewLetter.hasMatch(query)
+      ? const Locale('he')
+      : Localizations.localeOf(context);
 
   @override
   void initState() {
@@ -77,11 +84,7 @@ class _CatalogProductPickerState extends State<CatalogProductPicker> {
     setState(() => _loading = true);
     _debounce = Timer(const Duration(milliseconds: 250), () async {
       try {
-        final canonicalQuery = AppTranslations.instance.canonicalFoodQuery(
-          query,
-          Localizations.localeOf(context),
-        );
-        final found = await widget.database.searchFoodProducts(canonicalQuery);
+        final found = await _search(query, _suggestionLocale(query));
         if (!mounted || token != _searchToken) {
           return;
         }
@@ -100,6 +103,39 @@ class _CatalogProductPickerState extends State<CatalogProductPicker> {
         });
       }
     });
+  }
+
+  Future<List<FoodProduct>> _search(String query, Locale locale) async {
+    final translations = AppTranslations.instance;
+    final database = widget.database;
+    final canonicalQuery = translations.canonicalFoodQuery(query, locale);
+    if (locale.languageCode != 'he') {
+      return database.searchFoodProducts(canonicalQuery);
+    }
+
+    final hebrewMatches = await database.getFoodProductsByExactNames(
+      translations.matchingHebrewFoodNames(query),
+    );
+    final preferred = hebrewMatches.isNotEmpty
+        ? hebrewMatches
+        : await database.searchFoodProducts(
+            canonicalQuery,
+            restrictToNames: translations.hebrewFoodNames,
+          );
+    if (preferred.length >= _suggestionLimit) {
+      return preferred.take(_suggestionLimit).toList();
+    }
+
+    final otherMatches = await database.searchFoodProducts(
+      hebrewMatches.isEmpty ? canonicalQuery : query,
+    );
+    final seen = preferred.map((product) => product.id).toSet();
+    return [
+      ...preferred,
+      ...otherMatches
+          .where((product) => seen.add(product.id))
+          .take(_suggestionLimit - preferred.length),
+    ];
   }
 
   @override
@@ -147,7 +183,7 @@ class _CatalogProductPickerState extends State<CatalogProductPicker> {
                 final displayName = AppTranslations.instance.localizedFoodName(
                   name: product.name,
                   nameEn: product.nameEn,
-                  locale: Localizations.localeOf(context),
+                  locale: _suggestionLocale(widget.controller.text),
                 );
                 return ListTile(
                   dense: true,
