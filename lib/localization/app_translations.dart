@@ -161,8 +161,11 @@ class AppTranslations {
     return matches.length == 1 ? matches.single : query;
   }
 
-  static String _normalize(String value) =>
-      value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  static String _normalize(String value) => value
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp('[׳’]'), "'")
+      .replaceAll(RegExp(r'\s+'), ' ');
 }
 
 extension AppTranslationContext on BuildContext {
